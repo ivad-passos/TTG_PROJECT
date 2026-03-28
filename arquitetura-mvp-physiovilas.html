@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhysioVilas — Arquitetura MVP</title>
+<style>
+  :root {
+    --primary: #055BAA;
+    --primary-light: #E8F0F9;
+    --primary-dark: #034080;
+    --accent: #EA7E26;
+    --accent-light: #FDF0E4;
+    --accent-dark: #C5651A;
+    --bg: #F8F9FA;
+    --card: #FFFFFF;
+    --text: #1A1A2E;
+    --text-light: #6B7280;
+    --border: #E5E7EB;
+    --green: #10B981;
+    --green-bg: #D1FAE5;
+    --blue: #055BAA;
+    --blue-bg: #E8F0F9;
+    --yellow: #EA7E26;
+    --yellow-bg: #FDF0E4;
+    --red: #EF4444;
+    --red-bg: #FEE2E2;
+    --purple: #8B5CF6;
+    --purple-bg: #EDE9FE;
+    --sidebar-w: 240px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+
+  /* NAV TABS */
+  .main-nav { position:fixed; top:0; left:0; right:0; background: var(--primary); z-index:1000; display:flex; align-items:center; padding: 0 24px; height: 60px; box-shadow: 0 2px 8px rgba(5,91,170,0.2); }
+  .main-nav .logo { margin-right: 32px; white-space:nowrap; display:flex; align-items:center; gap:12px; }
+  .main-nav .logo img { height:36px; background:white; padding:4px 10px; border-radius:6px; }
+  .main-nav .logo span { color: rgba(255,255,255,0.7); font-weight:400; font-size:12px; }
+  .nav-tabs { display:flex; gap:4px; overflow-x:auto; }
+  .nav-tab { padding: 8px 16px; border-radius: 8px 8px 0 0; cursor:pointer; font-size:13px; font-weight:500; color: rgba(255,255,255,0.75); border: none; background:none; transition: all .2s; white-space:nowrap; border-bottom: 3px solid transparent; }
+  .nav-tab:hover { color: #fff; background: rgba(255,255,255,0.1); }
+  .nav-tab.active { color: #fff; border-bottom-color: var(--accent); background: rgba(255,255,255,0.15); }
+
+  /* SECTIONS */
+  .section { display:none; padding: 80px 24px 24px; max-width: 1400px; margin: 0 auto; }
+  .section.active { display:block; }
+  .section h2 { font-size: 24px; font-weight: 700; margin-bottom: 16px; color: var(--text); }
+  .section h3 { font-size: 18px; font-weight: 600; margin: 24px 0 12px; color: var(--text); }
+  .section p { color: var(--text-light); margin-bottom: 12px; }
+
+  /* CARDS */
+  .card { background: var(--card); border-radius: 12px; padding: 20px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .card-grid { display: grid; gap: 16px; margin-bottom: 24px; }
+  .card-grid-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .card-grid-3 { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .card-grid-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+  /* STAT CARDS */
+  .stat-card { text-align:center; padding: 20px; }
+  .stat-card .stat-icon { width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; margin: 0 auto 12px; font-size:24px; }
+  .stat-card .stat-value { font-size:28px; font-weight:700; }
+  .stat-card .stat-label { font-size:13px; color: var(--text-light); margin-top:4px; }
+
+  /* ARCHITECTURE DIAGRAM */
+  .arch-container { position:relative; padding: 20px; }
+  .arch-layer { border-radius: 16px; padding: 20px; margin-bottom: 16px; position:relative; transition: all .3s; cursor:pointer; }
+  .arch-layer:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
+  .arch-layer.highlighted { box-shadow: 0 0 0 3px var(--accent), 0 8px 24px rgba(234,126,38,0.2); }
+  .arch-label { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:1px; margin-bottom:12px; }
+  .arch-modules { display:flex; gap:12px; flex-wrap:wrap; }
+  .arch-module { background:white; border-radius:10px; padding:14px 18px; flex:1; min-width:180px; border:1px solid var(--border); transition: all .2s; }
+  .arch-module:hover { border-color: var(--accent); }
+  .arch-module h4 { font-size:14px; font-weight:600; margin-bottom:4px; }
+  .arch-module p { font-size:12px; color: var(--text-light); margin:0; }
+  .arch-arrow { text-align:center; font-size:24px; color: var(--accent); margin: 8px 0; }
+  .arch-externals { display:flex; gap:16px; justify-content:center; flex-wrap:wrap; }
+  .arch-external { background: var(--card); border:2px dashed var(--border); border-radius:12px; padding:16px 24px; text-align:center; min-width:160px; }
+  .arch-external.ext-wa { border-color: #25D366; }
+  .arch-external.ext-gc { border-color: #4285F4; }
+  .arch-external .ext-icon { font-size:28px; margin-bottom:4px; }
+  .arch-external .ext-name { font-weight:600; font-size:14px; }
+  .arch-external .ext-cost { font-size:12px; color: var(--green); font-weight:600; }
+
+  /* FLOW DIAGRAM */
+  .flow-container { display:flex; flex-direction:column; align-items:center; gap:0; padding: 20px 0; }
+  .flow-step { background: var(--card); border:2px solid var(--border); border-radius:12px; padding:16px 24px; max-width:420px; width:100%; text-align:center; transition: all .3s; cursor:pointer; position:relative; }
+  .flow-step:hover { border-color: var(--primary); transform: scale(1.02); }
+  .flow-step.active-step { border-color: var(--accent); background: var(--accent-light); }
+  .flow-step h4 { font-size:14px; font-weight:600; margin-bottom:4px; }
+  .flow-step p { font-size:12px; color: var(--text-light); margin:0; }
+  .flow-step .step-badge { position:absolute; top:-10px; left:20px; background: var(--accent); color:white; font-size:11px; font-weight:600; padding:2px 10px; border-radius:10px; }
+  .flow-arrow { color: var(--accent); font-size:20px; line-height:1; padding: 4px 0; }
+  .flow-branches { display:flex; gap:12px; width:100%; max-width:700px; margin-top:0; }
+  .flow-branch { flex:1; display:flex; flex-direction:column; align-items:center; gap:0; }
+  .flow-branch-label { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:1px; color: var(--accent); margin-bottom:4px; }
+
+  /* TABLES */
+  .table-wrap { overflow-x:auto; margin-bottom:16px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  thead { background: var(--primary-light); }
+  th { text-align:left; padding:10px 14px; font-weight:600; color: var(--primary-dark); font-size:13px; }
+  td { padding:10px 14px; border-bottom:1px solid var(--border); }
+  tr:hover td { background: #F9FAFB; }
+  code { background: #F3F4F6; padding: 2px 6px; border-radius:4px; font-size:13px; font-family: 'Cascadia Code','Fira Code',monospace; }
+  pre { background: #1E1E2E; color: #CDD6F4; padding:16px; border-radius:10px; overflow-x:auto; font-size:13px; line-height:1.5; margin:12px 0; }
+  pre code { background:none; padding:0; color:inherit; }
+
+  /* BADGES */
+  .badge { display:inline-block; padding:2px 10px; border-radius:20px; font-size:11px; font-weight:600; }
+  .badge-green { background: var(--green-bg); color: #065F46; }
+  .badge-blue { background: var(--blue-bg); color: #1E40AF; }
+  .badge-yellow { background: var(--yellow-bg); color: #92400E; }
+  .badge-red { background: var(--red-bg); color: #991B1B; }
+  .badge-purple { background: var(--purple-bg); color: #5B21B6; }
+
+  /* DETAIL PANEL */
+  .detail-panel { background: var(--accent-light); border-left: 4px solid var(--accent); border-radius: 0 12px 12px 0; padding:16px 20px; margin: 12px 0; display:none; animation: slideIn .3s ease; }
+  .detail-panel.show { display:block; }
+  @keyframes slideIn { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+
+  /* MOCKUP STYLES */
+  .mockup-frame { background: var(--card); border-radius: 12px; border: 2px solid var(--border); overflow:hidden; margin-bottom:24px; }
+  .mockup-titlebar { background: #F3F4F6; padding: 8px 16px; display:flex; align-items:center; gap:8px; border-bottom: 1px solid var(--border); }
+  .mockup-dot { width:10px; height:10px; border-radius:50%; }
+  .mockup-dot.r { background:#EF4444; }
+  .mockup-dot.y { background:#F59E0B; }
+  .mockup-dot.g { background:#10B981; }
+  .mockup-url { margin-left:12px; font-size:12px; color: var(--text-light); background: white; padding:4px 12px; border-radius:6px; flex:1; }
+  .mockup-body { display:flex; min-height:480px; }
+  .mockup-sidebar { width:200px; background:#F9FAFB; border-right:1px solid var(--border); padding:16px 0; flex-shrink:0; }
+  .mockup-sidebar .sidebar-logo { padding:0 16px 16px; font-weight:700; color: var(--primary); font-size:16px; border-bottom:1px solid var(--border); margin-bottom:8px; display:flex; align-items:center; gap:8px; }
+  .mockup-sidebar .sidebar-logo img { height:28px; }
+  .mockup-sidebar .sidebar-item { padding:10px 16px; font-size:13px; color: var(--text-light); cursor:pointer; display:flex; align-items:center; gap:10px; transition: all .15s; }
+  .mockup-sidebar .sidebar-item:hover { background: var(--primary-light); color: var(--primary); }
+  .mockup-sidebar .sidebar-item.active { background: var(--accent-light); color: var(--accent); font-weight:600; border-right: 3px solid var(--accent); }
+  .mockup-content { flex:1; padding:20px; overflow:auto; background: var(--bg); }
+
+  /* MOCKUP INTERNAL COMPONENTS */
+  .mock-stat-row { display:grid; grid-template-columns: repeat(4,1fr); gap:12px; margin-bottom:20px; }
+  .mock-stat { background:white; border-radius:10px; padding:14px; text-align:center; border:1px solid var(--border); }
+  .mock-stat .val { font-size:24px; font-weight:700; }
+  .mock-stat .lbl { font-size:11px; color:var(--text-light); }
+  .mock-chart { background:white; border-radius:10px; border:1px solid var(--border); padding:16px; margin-bottom:16px; }
+  .mock-chart-title { font-size:13px; font-weight:600; margin-bottom:12px; }
+  .mock-bar-chart { display:flex; align-items:flex-end; gap:8px; height:120px; padding-top:8px; }
+  .mock-bar { flex:1; background: var(--primary); border-radius:4px 4px 0 0; transition: height .5s ease; position:relative; min-width:20px; }
+  .mock-bar:hover { background: var(--accent); }
+  .mock-bar-label { position:absolute; bottom:-18px; left:50%; transform:translateX(-50%); font-size:10px; color:var(--text-light); white-space:nowrap; }
+
+  /* CHAT MOCKUP */
+  .mock-chat-layout { display:flex; height:100%; gap:0; }
+  .mock-chat-list { width:240px; border-right:1px solid var(--border); background:white; overflow:auto; border-radius:10px 0 0 10px; }
+  .mock-chat-item { padding:12px 14px; border-bottom:1px solid var(--border); cursor:pointer; transition: all .15s; }
+  .mock-chat-item:hover { background: #F9FAFB; }
+  .mock-chat-item.selected { background: var(--primary-light); border-left:3px solid var(--primary); }
+  .mock-chat-item .chat-name { font-size:13px; font-weight:600; }
+  .mock-chat-item .chat-preview { font-size:11px; color:var(--text-light); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mock-chat-item .chat-meta { display:flex; justify-content:space-between; align-items:center; margin-top:4px; }
+  .mock-chat-item .chat-time { font-size:10px; color:var(--text-light); }
+  .mock-chat-window { flex:1; display:flex; flex-direction:column; background:white; border-radius:0 10px 10px 0; }
+  .mock-chat-header { padding:12px 16px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:12px; }
+  .mock-chat-avatar { width:36px; height:36px; border-radius:50%; background: var(--primary-light); display:flex; align-items:center; justify-content:center; font-weight:600; color: var(--primary); font-size:14px; }
+  .mock-chat-messages { flex:1; padding:16px; overflow:auto; display:flex; flex-direction:column; gap:8px; background: #F0F2F5; }
+  .mock-msg { max-width:70%; padding:8px 12px; border-radius:10px; font-size:13px; line-height:1.4; }
+  .mock-msg.inbound { background:white; align-self:flex-start; border-bottom-left-radius:2px; }
+  .mock-msg.outbound { background: #DCF8C6; align-self:flex-end; border-bottom-right-radius:2px; }
+  .mock-msg .msg-time { font-size:10px; color:var(--text-light); text-align:right; margin-top:4px; }
+  .mock-chat-input { padding:12px 16px; border-top:1px solid var(--border); display:flex; gap:8px; }
+  .mock-chat-input input { flex:1; padding:8px 14px; border:1px solid var(--border); border-radius:20px; font-size:13px; outline:none; }
+  .mock-chat-input button { background: var(--accent); color:white; border:none; border-radius:50%; width:36px; height:36px; cursor:pointer; font-size:16px; }
+
+  /* CALENDAR MOCKUP */
+  .mock-calendar { background:white; border-radius:10px; border:1px solid var(--border); overflow:hidden; }
+  .mock-cal-header { padding:12px 16px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); }
+  .mock-cal-header h4 { font-size:15px; font-weight:600; }
+  .mock-cal-nav { display:flex; gap:8px; }
+  .mock-cal-nav button { background:var(--primary-light); border:none; border-radius:6px; padding:6px 12px; cursor:pointer; font-size:12px; font-weight:500; color:var(--primary); }
+  .mock-cal-grid { display:grid; grid-template-columns: repeat(7,1fr); }
+  .mock-cal-day-header { padding:8px; text-align:center; font-size:11px; font-weight:600; color:var(--text-light); background:#F9FAFB; border-bottom:1px solid var(--border); }
+  .mock-cal-day { padding:8px; min-height:80px; border:1px solid var(--border); font-size:12px; position:relative; }
+  .mock-cal-day .day-num { font-weight:600; font-size:13px; margin-bottom:4px; }
+  .mock-cal-day.today .day-num { background:var(--primary); color:white; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  .mock-cal-event { padding:2px 6px; border-radius:4px; font-size:10px; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+  .mock-cal-event.evt-bot { background: var(--green-bg); color:#065F46; }
+  .mock-cal-event.evt-manual { background: var(--blue-bg); color:#1E40AF; }
+  .mock-cal-event.evt-cancelled { background: var(--red-bg); color:#991B1B; text-decoration:line-through; }
+
+  /* CONFIG MOCKUP */
+  .mock-config-tabs { display:flex; gap:4px; margin-bottom:16px; }
+  .mock-config-tab { padding:8px 16px; background:white; border:1px solid var(--border); border-radius:8px; font-size:13px; cursor:pointer; transition:all .15s; }
+  .mock-config-tab.active { background:var(--accent); color:white; border-color:var(--accent); }
+  .mock-faq-item { background:white; border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; }
+  .mock-faq-item .faq-q { font-weight:600; font-size:13px; }
+  .mock-faq-item .faq-cat { font-size:11px; color:var(--text-light); }
+  .mock-faq-actions button { background:none; border:1px solid var(--border); border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer; margin-left:4px; }
+  .mock-btn { background: var(--accent); color:white; border:none; border-radius:8px; padding:8px 16px; font-size:13px; font-weight:500; cursor:pointer; }
+  .mock-btn:hover { background: var(--accent-dark); }
+  .mock-btn-outline { background:none; color:var(--primary); border:1px solid var(--primary); border-radius:8px; padding:8px 16px; font-size:13px; font-weight:500; cursor:pointer; }
+
+  /* REPORTS MOCKUP */
+  .mock-report-filters { display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; align-items:center; }
+  .mock-select { padding:8px 12px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:white; }
+  .mock-report-table { width:100%; }
+  .mock-report-table th { background:var(--primary-light); }
+
+  /* SCHEMA CARD */
+  .schema-card { background: #1E1E2E; border-radius:12px; padding:20px; color: #CDD6F4; font-family: 'Cascadia Code','Fira Code',monospace; font-size:13px; line-height:1.6; overflow-x:auto; margin-bottom:12px; cursor:pointer; transition: all .3s; }
+  .schema-card:hover { box-shadow: 0 0 0 2px var(--primary); }
+  .schema-card .table-name { color: #89B4FA; font-weight:700; font-size:15px; }
+  .schema-card .col-name { color: #A6E3A1; }
+  .schema-card .col-type { color: #F9E2AF; }
+  .schema-card .col-note { color: #6C7086; }
+
+  /* ENDPOINT GROUP */
+  .endpoint-group { margin-bottom:16px; }
+  .endpoint-group h4 { font-size:14px; font-weight:600; margin-bottom:8px; display:flex; align-items:center; gap:8px; }
+  .endpoint { display:flex; align-items:center; gap:10px; padding:8px 12px; border-radius:8px; margin-bottom:4px; font-size:13px; font-family: monospace; background:white; border:1px solid var(--border); }
+  .endpoint:hover { border-color:var(--primary); }
+  .method { padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; color:white; min-width:50px; text-align:center; }
+  .method-get { background: var(--green); }
+  .method-post { background: var(--blue); }
+  .method-put { background: var(--yellow); }
+  .method-patch { background: var(--purple); }
+  .method-delete { background: var(--red); }
+  .endpoint-path { font-weight:500; }
+  .endpoint-desc { color: var(--text-light); font-family: sans-serif; font-size:12px; margin-left:auto; }
+
+  /* COST SUMMARY */
+  .cost-box { background: linear-gradient(135deg, var(--primary-light), white); border:2px solid var(--accent); border-radius:16px; padding:24px; text-align:center; margin:24px 0; }
+  .cost-box .cost-total { font-size:36px; font-weight:800; color: var(--accent); }
+  .cost-box .cost-label { font-size:14px; color: var(--text-light); }
+
+  /* TABS FOR SUB-SECTIONS */
+  .sub-tabs { display:flex; gap:4px; margin-bottom:16px; border-bottom:2px solid var(--border); padding-bottom:0; }
+  .sub-tab { padding:8px 16px; cursor:pointer; font-size:13px; font-weight:500; color:var(--text-light); border:none; background:none; border-bottom:3px solid transparent; transition:all .2s; }
+  .sub-tab:hover { color:var(--accent); }
+  .sub-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .sub-content { display:none; }
+  .sub-content.active { display:block; }
+
+  /* RESPONSIVE */
+  @media (max-width:768px) {
+    .mock-stat-row { grid-template-columns: repeat(2,1fr); }
+    .flow-branches { flex-direction:column; }
+    .mock-chat-layout { flex-direction:column; }
+    .mock-chat-list { width:100%; max-height:200px; }
+    .mockup-body { flex-direction:column; }
+    .mockup-sidebar { width:100%; border-right:none; border-bottom:1px solid var(--border); }
+    .arch-modules { flex-direction:column; }
+  }
+</style>
+</head>
+<body>
+
+<!-- MAIN NAVIGATION -->
+<nav class="main-nav">
+  <div class="logo"><img src="https://www.physiovilas.com.br/doutor/uploads/0/logo/2025/10/emp-physiovilas-e5ec4.webp" alt="PhysioVilas" onerror="this.style.display='none';this.parentNode.insertAdjacentHTML('afterbegin','<strong style=color:white;font-size:18px>PHYSIOVILAS</strong>')"><span>Arquitetura MVP v1.0</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showSection('fluxo')">Fluxo do Bot</button>
+    <button class="nav-tab" onclick="showSection('arquitetura')">Arquitetura</button>
+    <button class="nav-tab" onclick="showSection('dados')">Modelo de Dados</button>
+    <button class="nav-tab" onclick="showSection('endpoints')">API Endpoints</button>
+    <button class="nav-tab" onclick="showSection('infra')">Infraestrutura</button>
+    <button class="nav-tab" onclick="showSection('telas')">Telas do MVP</button>
+    <button class="nav-tab" onclick="showSection('roadmap')">Roadmap</button>
+  </div>
+</nav>
+
+<!-- ==================== FLUXO DO BOT ==================== -->
+<div id="fluxo" class="section active">
+  <h2>Fluxo Principal — Atendimento via Bot</h2>
+  <p>Clique em cada etapa para ver detalhes t&eacute;cnicos da implementa&ccedil;&atilde;o.</p>
+
+  <div class="card" style="margin-bottom:24px">
+    <div class="flow-container">
+      <div class="flow-step" onclick="toggleFlowDetail(this,'fd1')">
+        <span class="step-badge">1</span>
+        <h4>Paciente manda mensagem no WhatsApp</h4>
+        <p>Texto livre, bot&atilde;o ou qualquer tipo de mensagem</p>
+      </div>
+      <div class="detail-panel" id="fd1">
+        <strong>Detalhe t&eacute;cnico:</strong> O paciente envia qualquer mensagem para o n&uacute;mero da cl&iacute;nica no WhatsApp. A Meta detecta a mensagem e dispara um webhook.
+      </div>
+      <div class="flow-arrow">&#9660;</div>
+
+      <div class="flow-step" onclick="toggleFlowDetail(this,'fd2')">
+        <span class="step-badge">2</span>
+        <h4>Meta envia webhook POST</h4>
+        <p><code>POST /api/webhook/whatsapp</code></p>
+      </div>
+      <div class="detail-panel" id="fd2">
+        <strong>Detalhe t&eacute;cnico:</strong> A Cloud API da Meta envia um POST com payload JSON contendo: <code>from</code> (telefone do paciente), <code>type</code> (text/interactive/image), <code>body</code> (conte&uacute;do). O backend valida o <code>X-Hub-Signature</code> para garantir autenticidade.
+      </div>
+      <div class="flow-arrow">&#9660;</div>
+
+      <div class="flow-step" onclick="toggleFlowDetail(this,'fd3')">
+        <span class="step-badge">3</span>
+        <h4>Identifica o paciente pelo telefone</h4>
+        <p>Busca no banco pelo n&uacute;mero — cria registro se novo</p>
+      </div>
+      <div class="detail-panel" id="fd3">
+        <strong>Query:</strong> <code>SELECT * FROM patients WHERE phone = $1</code><br>
+        Se n&atilde;o encontrar, cria registro parcial: <code>INSERT INTO patients (phone) VALUES ($1)</code><br>
+        O &iacute;ndice <code>idx_patients_phone</code> garante busca em O(1).
+      </div>
+      <div class="flow-arrow">&#9660;</div>
+
+      <div class="flow-step" onclick="toggleFlowDetail(this,'fd4')">
+        <span class="step-badge">4</span>
+        <h4>Verifica conversa ativa</h4>
+        <p>Retoma do ponto salvo ou inicia nova conversa</p>
+      </div>
+      <div class="detail-panel" id="fd4">
+        <strong>Query:</strong> <code>SELECT * FROM conversations WHERE patient_id = $1 AND status = 'active'</code><br>
+        Se existe: carrega o <code>current_step</code> e o <code>context</code> (JSONB) para retomar o fluxo.<br>
+        Se n&atilde;o: cria nova conversa com <code>current_step = 'menu_principal'</code>.
+      </div>
+      <div class="flow-arrow">&#9660;</div>
+
+      <div class="flow-step" onclick="toggleFlowDetail(this,'fd5')" style="background: var(--primary-light); border-color: var(--primary);">
+        <span class="step-badge" style="background:var(--primary-dark);">5</span>
+        <h4>Menu Principal</h4>
+        <p>Bot apresenta 3 op&ccedil;&otilde;es via bot&otilde;es interativos</p>
+      </div>
+      <div class="detail-panel" id="fd5">
+        <strong>Tipo de mensagem:</strong> <code>interactive.button</code> (at&eacute; 3 bot&otilde;es)<br>
+        <strong>Payload enviado via API:</strong><br>
+        <pre><code>{
+  "type": "interactive",
+  "interactive": {
+    "type": "button",
+    "body": { "text": "Ol&aacute;! Sou o assistente da PhysioVilas. Como posso ajudar?" },
+    "action": {
+      "buttons": [
+        { "type": "reply", "reply": { "id": "agendar", "title": "Agendar Consulta" } },
+        { "type": "reply", "reply": { "id": "duvidas", "title": "D&uacute;vidas" } },
+        { "type": "reply", "reply": { "id": "humano", "title": "Falar com Atendente" } }
+      ]
+    }
+  }
+}</code></pre>
+      </div>
+      <div class="flow-arrow">&#9660;</div>
+
+      <!-- BRANCHES -->
+      <div class="flow-branches">
+        <!-- AGENDAR -->
+        <div class="flow-branch">
+          <div class="flow-branch-label">Agendar</div>
+          <div class="flow-step" onclick="toggleFlowDetail(this,'fd6a')" style="border-color:var(--green);">
+            <h4>Pergunta tipo de tratamento</h4>
+            <p>Lista interativa com servi&ccedil;os da cl&iacute;nica</p>
+          </div>
+          <div class="detail-panel" id="fd6a">
+            <strong>Tipo:</strong> <code>interactive.list</code> (at&eacute; 10 itens)<br>
+            Itens carregados da tabela <code>bot_flows</code> onde <code>flow_key = 'tratamentos'</code>.
+          </div>
+          <div class="flow-arrow">&#9660;</div>
+          <div class="flow-step" onclick="toggleFlowDetail(this,'fd7a')" style="border-color:var(--green);">
+            <h4>Consulta hor&aacute;rios</h4>
+            <p>Google Calendar API → FreeBusy</p>
+          </div>
+          <div class="detail-panel" id="fd7a">
+            <strong>API:</strong> <code>POST /calendars/{id}/freeBusy</code><br>
+            Busca slots livres nos pr&oacute;ximos 7 dias. Filtra por dura&ccedil;&atilde;o do tratamento escolhido. Retorna m&iacute;nimo de 3 op&ccedil;&otilde;es como lista interativa.
+          </div>
+          <div class="flow-arrow">&#9660;</div>
+          <div class="flow-step" onclick="toggleFlowDetail(this,'fd8a')" style="border-color:var(--green);">
+            <h4>Confirma agendamento</h4>
+            <p>Cria evento no Google Calendar + salva no banco</p>
+          </div>
+          <div class="detail-panel" id="fd8a">
+            <strong>Google:</strong> <code>POST /calendars/{id}/events</code><br>
+            <strong>Banco:</strong> <code>INSERT INTO appointments (patient_id, google_event_id, scheduled_at, treatment_type, status, source) VALUES (..., 'scheduled', 'bot')</code><br>
+            Responde: "Consulta agendada para [data] &agrave;s [hora]. At&eacute; l&aacute;!"
+          </div>
+        </div>
+
+        <!-- DUVIDAS -->
+        <div class="flow-branch">
+          <div class="flow-branch-label">D&uacute;vidas</div>
+          <div class="flow-step" onclick="toggleFlowDetail(this,'fd6b')" style="border-color:var(--blue);">
+            <h4>Categorias de FAQ</h4>
+            <p>Lista: Tratamentos, Planos, Localiza&ccedil;&atilde;o...</p>
+          </div>
+          <div class="detail-panel" id="fd6b">
+            <strong>Query:</strong> <code>SELECT DISTINCT category FROM faq_entries WHERE active = true</code><br>
+            Apresenta como lista interativa. Paciente escolhe categoria → bot retorna respostas.
+          </div>
+          <div class="flow-arrow">&#9660;</div>
+          <div class="flow-step" onclick="toggleFlowDetail(this,'fd7b')" style="border-color:var(--blue);">
+            <h4>Retorna resposta do FAQ</h4>
+            <p>Texto configurado pela equipe via dashboard</p>
+          </div>
+          <div class="detail-panel" id="fd7b">
+            <strong>Query:</strong> <code>SELECT answer FROM faq_entries WHERE category = $1 AND active = true ORDER BY sort_order</code><br>
+            Resposta enviada como texto simples. Ao final: "Posso ajudar com mais alguma coisa?" + bot&otilde;es de voltar ao menu.
+          </div>
+        </div>
+
+        <!-- TRANSFERIR -->
+        <div class="flow-branch">
+          <div class="flow-branch-label">Atendente</div>
+          <div class="flow-step" onclick="toggleFlowDetail(this,'fd6c')" style="border-color:var(--yellow);">
+            <h4>Transfer&ecirc;ncia para humano</h4>
+            <p>Status → "transferred" + notifica dashboard</p>
+          </div>
+          <div class="detail-panel" id="fd6c">
+            <strong>Banco:</strong> <code>UPDATE conversations SET status = 'transferred' WHERE id = $1</code><br>
+            <strong>Dashboard:</strong> WebSocket envia notifica&ccedil;&atilde;o em tempo real para a tela de Atendimento.<br>
+            <strong>Paciente:</strong> "Vou te transferir para um atendente. Aguarde um momento!"<br>
+            O hist&oacute;rico completo da conversa fica dispon&iacute;vel para o atendente no dashboard.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== ARQUITETURA ==================== -->
+<div id="arquitetura" class="section">
+  <h2>Vis&atilde;o Geral da Arquitetura</h2>
+  <p>Clique em cada camada para ver detalhes dos componentes.</p>
+
+  <div class="arch-container">
+    <!-- FRONTEND -->
+    <div class="arch-layer" style="background: var(--blue-bg);" onclick="toggleArch(this,'arch-front')">
+      <div class="arch-label" style="color: var(--blue);">Frontend — Dashboard Unificado</div>
+      <div class="arch-modules">
+        <div class="arch-module">
+          <h4>Home</h4>
+          <p>Resumo do dia, m&eacute;tricas r&aacute;pidas</p>
+        </div>
+        <div class="arch-module">
+          <h4>Atendimento</h4>
+          <p>Conversas em tempo real (lista + chat)</p>
+        </div>
+        <div class="arch-module">
+          <h4>Agendamentos</h4>
+          <p>Calend&aacute;rio visual de consultas</p>
+        </div>
+        <div class="arch-module">
+          <h4>Relat&oacute;rios</h4>
+          <p>Exporta&ccedil;&atilde;o PDF/Excel</p>
+        </div>
+        <div class="arch-module">
+          <h4>Configura&ccedil;&otilde;es</h4>
+          <p>FAQ, fluxos do bot, hor&aacute;rios</p>
+        </div>
+      </div>
+    </div>
+    <div class="detail-panel" id="arch-front">
+      <strong>5 telas no MVP:</strong> Home, Atendimento (lista+chat estilo WhatsApp Web), Agendamentos (calend&aacute;rio visual), Relat&oacute;rios (filtros + export PDF/Excel), Configura&ccedil;&otilde;es (FAQ, templates, fluxos).<br>
+      <strong>Controle de acesso:</strong> Operacional (Atendimento+Agendamentos) | Gerencial (tudo exceto Config) | Diretoria (tudo).<br>
+      <strong>Tema:</strong> Claro, cores da marca PhysioVilas (laranja #D4722A).
+    </div>
+
+    <div class="arch-arrow">&#9660; REST / WebSocket</div>
+
+    <!-- BACKEND -->
+    <div class="arch-layer" style="background: var(--green-bg);" onclick="toggleArch(this,'arch-back')">
+      <div class="arch-label" style="color: #065F46;">Backend — API Central</div>
+      <div class="arch-modules">
+        <div class="arch-module">
+          <h4>M&oacute;dulo Bot</h4>
+          <p>Webhook Handler + Flow Engine (rule-based)</p>
+        </div>
+        <div class="arch-module">
+          <h4>M&oacute;dulo Dashboard</h4>
+          <p>KPIs, queries agregadas, relat&oacute;rios</p>
+        </div>
+        <div class="arch-module">
+          <h4>M&oacute;dulo Agenda</h4>
+          <p>Google Calendar API sync bidirecional</p>
+        </div>
+      </div>
+    </div>
+    <div class="detail-panel" id="arch-back">
+      <strong>M&oacute;dulo Bot:</strong> Recebe webhooks da Meta &rarr; motor de fluxo rule-based &rarr; gerencia estado no JSONB &rarr; envia respostas (text, buttons, list) &rarr; decide transfer&ecirc;ncia &rarr; registra tudo no banco.<br>
+      <strong>M&oacute;dulo Dashboard:</strong> Queries agregadas no PostgreSQL &rarr; gera&ccedil;&atilde;o de relat&oacute;rios PDF/Excel &rarr; c&aacute;lculo de KPIs.<br>
+      <strong>M&oacute;dulo Agenda:</strong> Consulta freeBusy &rarr; cria/atualiza eventos &rarr; recebe webhooks do Google Calendar &rarr; sync bidirecional.
+    </div>
+
+    <div class="arch-arrow">&#9660;</div>
+
+    <!-- DATABASE -->
+    <div class="arch-layer" style="background: var(--purple-bg);" onclick="toggleArch(this,'arch-db')">
+      <div class="arch-label" style="color: var(--purple);">Banco de Dados — PostgreSQL + JSONB</div>
+      <div class="arch-modules">
+        <div class="arch-module">
+          <h4>patients</h4>
+          <p>Pacientes + triagem (JSONB)</p>
+        </div>
+        <div class="arch-module">
+          <h4>conversations / messages</h4>
+          <p>Hist&oacute;rico de conversas (JSONB)</p>
+        </div>
+        <div class="arch-module">
+          <h4>appointments</h4>
+          <p>Agendamentos + google_event_id</p>
+        </div>
+        <div class="arch-module">
+          <h4>bot_flows / faq_entries</h4>
+          <p>Configura&ccedil;&atilde;o din&acirc;mica do bot</p>
+        </div>
+      </div>
+    </div>
+    <div class="detail-panel" id="arch-db">
+      <strong>PostgreSQL &uacute;nico com JSONB</strong> onde necess&aacute;rio (context de conversas, conte&uacute;do de mensagens, dados cl&iacute;nicos de triagem).<br>
+      <strong>8 tabelas:</strong> patients, appointments, conversations, messages, users, bot_flows, faq_entries, financial_records.<br>
+      <strong>Volume persistente</strong> via Docker. Backup di&aacute;rio com pg_dump + cron.
+    </div>
+
+    <div class="arch-arrow">&#9660; Integra&ccedil;&otilde;es Externas</div>
+
+    <!-- EXTERNALS -->
+    <div class="arch-externals">
+      <div class="arch-external ext-wa">
+        <div class="ext-icon">&#128172;</div>
+        <div class="ext-name">WhatsApp Cloud API</div>
+        <div class="ext-cost">Gr&aacute;tis (mensagens de servi&ccedil;o)</div>
+        <div style="font-size:11px; color:var(--text-light); margin-top:4px;">Meta — Cloud API direta, sem BSP</div>
+      </div>
+      <div class="arch-external ext-gc">
+        <div class="ext-icon">&#128197;</div>
+        <div class="ext-name">Google Calendar API</div>
+        <div class="ext-cost">Gr&aacute;tis (1M queries/dia)</div>
+        <div style="font-size:11px; color:var(--text-light); margin-top:4px;">Service Account — server-to-server</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COST BOX -->
+  <div class="cost-box">
+    <div class="cost-label">Custo mensal total do MVP</div>
+    <div class="cost-total">~R$30/m&ecirc;s</div>
+    <div class="cost-label">VPS (~R$30) + WhatsApp (R$0) + Google Calendar (R$0)</div>
+  </div>
+</div>
+
+<!-- ==================== MODELO DE DADOS ==================== -->
+<div id="dados" class="section">
+  <h2>Modelo de Dados — PostgreSQL + JSONB</h2>
+  <p>Clique em cada tabela para expandir detalhes.</p>
+
+  <div class="card-grid card-grid-2">
+    <div class="schema-card" onclick="this.querySelector('.schema-detail').classList.toggle('show')">
+      <div class="table-name">patients</div>
+      <div><span class="col-name">id</span> <span class="col-type">UUID PK</span></div>
+      <div><span class="col-name">name</span> <span class="col-type">VARCHAR</span></div>
+      <div><span class="col-name">phone</span> <span class="col-type">VARCHAR UNIQUE</span> <span class="col-note">-- n&uacute;mero WhatsApp</span></div>
+      <div><span class="col-name">email</span> <span class="col-type">VARCHAR NULL</span></div>
+      <div><span class="col-name">cpf</span> <span class="col-type">VARCHAR NULL ENCRYPTED</span></div>
+      <div><span class="col-name">created_at</span> <span class="col-type">TIMESTAMP</span></div>
+      <div><span class="col-name">updated_at</span> <span class="col-type">TIMESTAMP</span></div>
+      <div><span class="col-name">clinical_notes</span> <span class="col-type">JSONB NULL</span> <span class="col-note">-- triagem do bot</span></div>
+      <div class="detail-panel schema-detail" style="margin-top:12px; background:rgba(255,255,255,0.1); border-color:#89B4FA;">
+        <span style="color:white;">&Iacute;ndice: <code>CREATE UNIQUE INDEX idx_patients_phone ON patients(phone);</code></span>
+      </div>
+    </div>
+
+    <div class="schema-card" onclick="this.querySelector('.schema-detail').classList.toggle('show')">
+      <div class="table-name">appointments</div>
+      <div><span class="col-name">id</span> <span class="col-type">UUID PK</span></div>
+      <div><span class="col-name">patient_id</span> <span class="col-type">UUID FK &rarr; patients</span></div>
+      <div><span class="col-name">google_event_id</span> <span class="col-type">VARCHAR</span></div>
+      <div><span class="col-name">scheduled_at</span> <span class="col-type">TIMESTAMP</span></div>
+      <div><span class="col-name">duration_min</span> <span class="col-type">INT DEFAULT 50</span></div>
+      <div><span class="col-name">treatment_type</span> <span class="col-type">VARCHAR</span></div>
+      <div><span class="col-name">status</span> <span class="col-type">ENUM</span> <span class="col-note">-- scheduled|confirmed|cancelled|completed|no_show</span></div>
+      <div><span class="col-name">source</span> <span class="col-type">ENUM</span> <span class="col-note">-- bot|manual|phone</span></div>
+      <div class="detail-panel schema-detail" style="margin-top:12px; background:rgba(255,255,255,0.1); border-color:#89B4FA;">
+        <span style="color:white;">&Iacute;ndice: <code>CREATE INDEX idx_appointments_scheduled ON appointments(scheduled_at) WHERE status IN ('scheduled','confirmed');</code></span>
+      </div>
+    </div>
+
+    <div class="schema-card" onclick="this.querySelector('.schema-detail').classList.toggle('show')">
+      <div class="table-name">conversations</div>
+      <div><span class="col-name">id</span> <span class="col-type">UUID PK</span></div>
+      <div><span class="col-name">patient_id</span> <span class="col-type">UUID FK &rarr; patients NULL</span></div>
+      <div><span class="col-name">wa_chat_id</span> <span class="col-type">VARCHAR</span></div>
+      <div><span class="col-name">status</span> <span class="col-type">ENUM</span> <span class="col-note">-- active|transferred|closed</span></div>
+      <div><span class="col-name">current_step</span> <span class="col-type">VARCHAR</span> <span class="col-note">-- ex: "menu_principal"</span></div>
+      <div><span class="col-name">started_at / ended_at</span> <span class="col-type">TIMESTAMP</span></div>
+      <div><span class="col-name">transferred_to</span> <span class="col-type">UUID FK &rarr; users NULL</span></div>
+      <div><span class="col-name">context</span> <span class="col-type">JSONB</span> <span class="col-note">-- estado completo do fluxo</span></div>
+      <div class="detail-panel schema-detail" style="margin-top:12px; background:rgba(255,255,255,0.1); border-color:#89B4FA;">
+        <span style="color:white;">&Iacute;ndice: <code>CREATE INDEX idx_conversations_status ON conversations(status) WHERE status = 'active';</code></span>
+      </div>
+    </div>
+
+    <div class="schema-card" onclick="this.querySelector('.schema-detail').classList.toggle('show')">
+      <div class="table-name">messages</div>
+      <div><span class="col-name">id</span> <span class="col-type">UUID PK</span></div>
+      <div><span class="col-name">conversation_id</span> <span class="col-type">UUID FK &rarr; conversations</span></div>
+      <div><span class="col-name">direction</span> <span class="col-type">ENUM</span> <span class="col-note">-- inbound|outbound</span></div>
+      <div><span class="col-name">message_type</span> <span class="col-type">ENUM</span> <span class="col-note">-- text|button|list|image|document</span></div>
+      <div><span class="col-name">content</span> <span class="col-type">JSONB</span> <span class="col-note">-- corpo flex&iacute;vel</span></div>
+      <div><span class="col-name">wa_message_id</span> <span class="col-type">VARCHAR</span></div>
+      <div><span class="col-name">timestamp</span> <span class="col-type">TIMESTAMP</span></div>
+      <div><span class="col-name">status</span> <span class="col-type">ENUM</span> <span class="col-note">-- sent|delivered|read|failed</span></div>
+      <div class="detail-panel schema-detail" style="margin-top:12px; background:rgba(255,255,255,0.1); border-color:#89B4FA;">
+        <span style="color:white;">&Iacute;ndice: <code>CREATE INDEX idx_messages_conversation ON messages(conversation_id, timestamp);</code></span>
+      </div>
+    </div>
+
+    <div class="schema-card">
+      <div class="table-name">users</div>
+      <div><span class="col-name">id</span> <span class="col-type">UUID PK</span></div>
+      <div><span class="col-name">name / email</span> <span class="col-type">VARCHAR</span></div>
+      <div><span class="col-name">password_hash</span> <span class="col-type">VARCHAR</span></div>
+      <div><span class="col-name">role</span> <span class="col-type">ENUM</span> <span class="col-note">-- operational|manager|director</span></div>
+      <div><span class="col-name">active</span> <span class="col-type">BOOLEAN</span></div>
+    </div>
+
+    <div class="schema-card">
+      <div class="table-name">bot_flows</div>
+      <div><span class="col-name">id</span> <span class="col-type">UUID PK</span></div>
+      <div><span class="col-name">flow_key</span> <span class="col-type">VARCHAR UNIQUE</span> <span class="col-note">-- ex: "menu_principal"</span></div>
+      <div><span class="col-name">flow_data</span> <span class="col-type">JSONB</span> <span class="col-note">-- &aacute;rvore de decis&atilde;o completa</span></div>
+      <div><span class="col-name">active</span> <span class="col-type">BOOLEAN</span></div>
+    </div>
+
+    <div class="schema-card">
+      <div class="table-name">faq_entries</div>
+      <div><span class="col-name">id</span> <span class="col-type">UUID PK</span></div>
+      <div><span class="col-name">question / answer</span> <span class="col-type">VARCHAR / TEXT</span></div>
+      <div><span class="col-name">category</span> <span class="col-type">VARCHAR</span></div>
+      <div><span class="col-name">active</span> <span class="col-type">BOOLEAN</span></div>
+      <div><span class="col-name">sort_order</span> <span class="col-type">INT</span></div>
+    </div>
+
+    <div class="schema-card">
+      <div class="table-name">financial_records</div>
+      <div><span class="col-name">id</span> <span class="col-type">UUID PK</span></div>
+      <div><span class="col-name">patient_id</span> <span class="col-type">UUID FK NULL</span></div>
+      <div><span class="col-name">type</span> <span class="col-type">ENUM</span> <span class="col-note">-- income|expense</span></div>
+      <div><span class="col-name">amount</span> <span class="col-type">DECIMAL(10,2)</span></div>
+      <div><span class="col-name">reference_date</span> <span class="col-type">DATE</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== API ENDPOINTS ==================== -->
+<div id="endpoints" class="section">
+  <h2>API Endpoints</h2>
+
+  <div class="endpoint-group">
+    <h4>&#128268; Webhooks</h4>
+    <div class="endpoint"><span class="method method-post">POST</span><span class="endpoint-path">/api/webhook/whatsapp</span><span class="endpoint-desc">Recebe mensagens do WhatsApp (Meta)</span></div>
+    <div class="endpoint"><span class="method method-post">POST</span><span class="endpoint-path">/api/webhook/google-calendar</span><span class="endpoint-desc">Notifica&ccedil;&otilde;es de mudan&ccedil;a na agenda</span></div>
+  </div>
+
+  <div class="endpoint-group">
+    <h4>&#128274; Autentica&ccedil;&atilde;o</h4>
+    <div class="endpoint"><span class="method method-post">POST</span><span class="endpoint-path">/api/auth/login</span><span class="endpoint-desc">Login do dashboard</span></div>
+    <div class="endpoint"><span class="method method-post">POST</span><span class="endpoint-path">/api/auth/refresh</span><span class="endpoint-desc">Renovar token JWT</span></div>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/auth/me</span><span class="endpoint-desc">Dados do usu&aacute;rio logado</span></div>
+  </div>
+
+  <div class="endpoint-group">
+    <h4>&#128172; Atendimento</h4>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/conversations</span><span class="endpoint-desc">Listar conversas (filtro: status, data)</span></div>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/conversations/:id</span><span class="endpoint-desc">Detalhe com mensagens</span></div>
+    <div class="endpoint"><span class="method method-post">POST</span><span class="endpoint-path">/api/conversations/:id/take</span><span class="endpoint-desc">Atendente assume conversa</span></div>
+    <div class="endpoint"><span class="method method-post">POST</span><span class="endpoint-path">/api/conversations/:id/reply</span><span class="endpoint-desc">Atendente envia mensagem</span></div>
+  </div>
+
+  <div class="endpoint-group">
+    <h4>&#128197; Agendamentos</h4>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/appointments</span><span class="endpoint-desc">Listar agendamentos</span></div>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/appointments/calendar</span><span class="endpoint-desc">Vis&atilde;o calend&aacute;rio</span></div>
+    <div class="endpoint"><span class="method method-patch">PATCH</span><span class="endpoint-path">/api/appointments/:id</span><span class="endpoint-desc">Atualizar status</span></div>
+  </div>
+
+  <div class="endpoint-group">
+    <h4>&#128202; Relat&oacute;rios</h4>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/kpis/overview</span><span class="endpoint-desc">Resumo geral</span></div>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/kpis/attendance</span><span class="endpoint-desc">M&eacute;tricas de atendimento</span></div>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/reports/export</span><span class="endpoint-desc">Gerar relat&oacute;rio PDF/Excel</span></div>
+  </div>
+
+  <div class="endpoint-group">
+    <h4>&#9881; Configura&ccedil;&otilde;es do Bot</h4>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/bot/flows</span><span class="endpoint-desc">Listar fluxos</span></div>
+    <div class="endpoint"><span class="method method-put">PUT</span><span class="endpoint-path">/api/bot/flows/:key</span><span class="endpoint-desc">Atualizar fluxo</span></div>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/bot/faq</span><span class="endpoint-desc">Listar FAQ</span></div>
+    <div class="endpoint"><span class="method method-post">POST</span><span class="endpoint-path">/api/bot/faq</span><span class="endpoint-desc">Criar FAQ</span></div>
+    <div class="endpoint"><span class="method method-put">PUT</span><span class="endpoint-path">/api/bot/faq/:id</span><span class="endpoint-desc">Editar FAQ</span></div>
+    <div class="endpoint"><span class="method method-delete">DELETE</span><span class="endpoint-path">/api/bot/faq/:id</span><span class="endpoint-desc">Remover FAQ</span></div>
+  </div>
+
+  <div class="endpoint-group">
+    <h4>&#128100; Pacientes / Usu&aacute;rios</h4>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/patients</span><span class="endpoint-desc">Listar pacientes</span></div>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/patients/:id</span><span class="endpoint-desc">Detalhe + hist&oacute;rico</span></div>
+    <div class="endpoint"><span class="method method-get">GET</span><span class="endpoint-path">/api/users</span><span class="endpoint-desc">Listar usu&aacute;rios</span></div>
+    <div class="endpoint"><span class="method method-post">POST</span><span class="endpoint-path">/api/users</span><span class="endpoint-desc">Criar usu&aacute;rio</span></div>
+    <div class="endpoint"><span class="method method-patch">PATCH</span><span class="endpoint-path">/api/users/:id</span><span class="endpoint-desc">Editar usu&aacute;rio</span></div>
+  </div>
+</div>
+
+<!-- ==================== INFRAESTRUTURA ==================== -->
+<div id="infra" class="section">
+  <h2>Infraestrutura — VPS &Uacute;nica com Docker</h2>
+
+  <div class="card" style="margin-bottom:24px">
+    <h3 style="margin-top:0">Por que VPS?</h3>
+    <p>O bot precisa estar sempre online para receber webhooks do WhatsApp. Modelos serverless com cold start perdem mensagens. Uma VPS &uacute;nica com Docker Compose simplifica opera&ccedil;&atilde;o: um servidor, um deploy, um lugar pra monitorar.</p>
+  </div>
+
+  <div class="card-grid card-grid-3">
+    <div class="card stat-card">
+      <div class="stat-icon" style="background:var(--primary-light);">&#128187;</div>
+      <div class="stat-value">2 vCPU</div>
+      <div class="stat-label">Processamento</div>
+    </div>
+    <div class="card stat-card">
+      <div class="stat-icon" style="background:var(--blue-bg);">&#128190;</div>
+      <div class="stat-value">4GB RAM</div>
+      <div class="stat-label">Mem&oacute;ria</div>
+    </div>
+    <div class="card stat-card">
+      <div class="stat-icon" style="background:var(--green-bg);">&#128449;</div>
+      <div class="stat-value">40-80GB</div>
+      <div class="stat-label">SSD Storage</div>
+    </div>
+  </div>
+
+  <h3>Containers (docker-compose)</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Container</th><th>Fun&ccedil;&atilde;o</th><th>Porta</th></tr></thead>
+      <tbody>
+        <tr><td><code>api</code></td><td>Backend — m&oacute;dulos bot, dashboard e agenda</td><td>3000</td></tr>
+        <tr><td><code>postgres</code></td><td>Banco de dados com volume persistente</td><td>5432</td></tr>
+        <tr><td><code>frontend</code></td><td>Build est&aacute;tico do dashboard</td><td>80</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>docker-compose.yml</h3>
+  <pre><code>services:
+  api:
+    build: ./backend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: postgresql://app:${DB_PASSWORD}@db:5432/physiovilas
+      WHATSAPP_VERIFY_TOKEN: ${WA_VERIFY_TOKEN}
+      WHATSAPP_ACCESS_TOKEN: ${WA_ACCESS_TOKEN}
+      WHATSAPP_PHONE_NUMBER_ID: ${WA_PHONE_ID}
+      GOOGLE_CALENDAR_ID: ${GC_CALENDAR_ID}
+      GOOGLE_SERVICE_ACCOUNT_KEY: ${GC_SA_KEY}
+      JWT_SECRET: ${JWT_SECRET}
+    restart: always
+
+  db:
+    image: postgres:16
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: physiovilas
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    expose:
+      - "5432"
+    restart: always
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+    restart: always
+
+volumes:
+  pgdata:</code></pre>
+
+  <h3>Servi&ccedil;os externos (todos gratuitos)</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Servi&ccedil;o</th><th>Custo</th><th>Fun&ccedil;&atilde;o</th></tr></thead>
+      <tbody>
+        <tr><td>WhatsApp Cloud API (Meta)</td><td><span class="badge badge-green">R$0</span></td><td>Chatbot (mensagens de servi&ccedil;o)</td></tr>
+        <tr><td>Google Calendar API</td><td><span class="badge badge-green">R$0</span></td><td>Agenda</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="cost-box">
+    <div class="cost-label">Custo mensal total do MVP</div>
+    <div class="cost-total">~R$30/m&ecirc;s</div>
+    <div class="cost-label">VPS (~R$30) + APIs externas (R$0)</div>
+  </div>
+
+  <h3>Seguran&ccedil;a (LGPD — M&iacute;nimo Vi&aacute;vel)</h3>
+  <div class="card-grid card-grid-2">
+    <div class="card"><strong>Criptografia:</strong> CPF criptografado no banco (pgcrypto ou aplica&ccedil;&atilde;o). HTTPS obrigat&oacute;rio.</div>
+    <div class="card"><strong>Autentica&ccedil;&atilde;o:</strong> JWT com expira&ccedil;&atilde;o curta + refresh token. Middleware de autoriza&ccedil;&atilde;o por role.</div>
+    <div class="card"><strong>Auditoria:</strong> Logs de acesso a dados de pacientes. Audit trail b&aacute;sico.</div>
+    <div class="card"><strong>Webhook:</strong> Valida&ccedil;&atilde;o de signature da Meta (X-Hub-Signature).</div>
+  </div>
+</div>
+
+<!-- ==================== TELAS DO MVP ==================== -->
+<div id="telas" class="section">
+  <h2>Telas do MVP — Mockups Interativos</h2>
+  <p>5 telas: Home, Atendimento, Agendamentos, Relat&oacute;rios e Configura&ccedil;&otilde;es.</p>
+
+  <div class="sub-tabs">
+    <button class="sub-tab active" onclick="showMockup('mock-home')">Home</button>
+    <button class="sub-tab" onclick="showMockup('mock-atendimento')">Atendimento</button>
+    <button class="sub-tab" onclick="showMockup('mock-agendamentos')">Agendamentos</button>
+    <button class="sub-tab" onclick="showMockup('mock-relatorios')">Relat&oacute;rios</button>
+    <button class="sub-tab" onclick="showMockup('mock-config')">Configura&ccedil;&otilde;es</button>
+  </div>
+
+  <!-- HOME -->
+  <div id="mock-home" class="sub-content active">
+    <div class="mockup-frame">
+      <div class="mockup-titlebar">
+        <div class="mockup-dot r"></div><div class="mockup-dot y"></div><div class="mockup-dot g"></div>
+        <div class="mockup-url">https://painel.physiovilas.com.br</div>
+      </div>
+      <div class="mockup-body">
+        <div class="mockup-sidebar">
+          <div class="sidebar-logo"><img src="https://www.physiovilas.com.br/doutor/uploads/0/logo/2025/10/emp-physiovilas-e5ec4.webp" alt="PhysioVilas" onerror="this.outerHTML='<strong style=color:#055BAA>PHYSIOVILAS</strong>'"></div>
+          <div class="sidebar-item active">&#127968; Home</div>
+          <div class="sidebar-item">&#128172; Atendimento</div>
+          <div class="sidebar-item">&#128197; Agendamentos</div>
+          <div class="sidebar-item">&#128202; Relat&oacute;rios</div>
+          <div class="sidebar-item">&#9881; Configura&ccedil;&otilde;es</div>
+          <div style="margin-top:auto; padding:16px; border-top:1px solid var(--border); font-size:12px; color:var(--text-light);">
+            &#128100; Admin PhysioVilas<br><span class="badge badge-purple">Diretoria</span>
+          </div>
+        </div>
+        <div class="mockup-content">
+          <h3 style="margin-top:0; margin-bottom:16px;">Bom dia, PhysioVilas!</h3>
+          <div class="mock-stat-row">
+            <div class="mock-stat">
+              <div class="val" style="color:var(--green);">12</div>
+              <div class="lbl">Conversas hoje</div>
+            </div>
+            <div class="mock-stat">
+              <div class="val" style="color:var(--blue);">8</div>
+              <div class="lbl">Agendamentos (bot)</div>
+            </div>
+            <div class="mock-stat">
+              <div class="val" style="color:var(--yellow);">2</div>
+              <div class="lbl">Aguardando atendente</div>
+            </div>
+            <div class="mock-stat">
+              <div class="val" style="color:var(--primary);">85%</div>
+              <div class="lbl">Resolu&ccedil;&atilde;o pelo bot</div>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div class="mock-chart">
+              <div class="mock-chart-title">Atendimentos por dia (semana)</div>
+              <div class="mock-bar-chart">
+                <div class="mock-bar" style="height:60%;"><span class="mock-bar-label">Seg</span></div>
+                <div class="mock-bar" style="height:80%;"><span class="mock-bar-label">Ter</span></div>
+                <div class="mock-bar" style="height:45%;"><span class="mock-bar-label">Qua</span></div>
+                <div class="mock-bar" style="height:90%;"><span class="mock-bar-label">Qui</span></div>
+                <div class="mock-bar" style="height:70%;"><span class="mock-bar-label">Sex</span></div>
+                <div class="mock-bar" style="height:30%;"><span class="mock-bar-label">S&aacute;b</span></div>
+                <div class="mock-bar" style="height:10%; background:#ddd;"><span class="mock-bar-label">Dom</span></div>
+              </div>
+            </div>
+            <div class="mock-chart">
+              <div class="mock-chart-title">Origem dos agendamentos</div>
+              <div style="display:flex; gap:16px; align-items:center; justify-content:center; height:120px;">
+                <div style="text-align:center;">
+                  <div style="width:80px; height:80px; border-radius:50%; background: conic-gradient(var(--green) 0% 65%, var(--blue) 65% 85%, var(--yellow) 85% 100%); margin:0 auto 8px;"></div>
+                </div>
+                <div style="font-size:12px;">
+                  <div><span style="display:inline-block;width:10px;height:10px;background:var(--green);border-radius:2px;margin-right:4px;"></span> Bot: 65%</div>
+                  <div><span style="display:inline-block;width:10px;height:10px;background:var(--blue);border-radius:2px;margin-right:4px;"></span> Manual: 20%</div>
+                  <div><span style="display:inline-block;width:10px;height:10px;background:var(--yellow);border-radius:2px;margin-right:4px;"></span> Telefone: 15%</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mock-chart" style="margin-top:16px;">
+            <div class="mock-chart-title">Pr&oacute;ximas consultas (hoje)</div>
+            <table style="width:100%; font-size:12px;">
+              <thead><tr><th>Hor&aacute;rio</th><th>Paciente</th><th>Tratamento</th><th>Origem</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>09:00</td><td>Maria Silva</td><td>RPG</td><td><span class="badge badge-green">Bot</span></td><td><span class="badge badge-green">Confirmado</span></td></tr>
+                <tr><td>10:00</td><td>Jo&atilde;o Santos</td><td>Pilates</td><td><span class="badge badge-blue">Manual</span></td><td><span class="badge badge-yellow">Pendente</span></td></tr>
+                <tr><td>11:00</td><td>Ana Oliveira</td><td>Fisioterapia</td><td><span class="badge badge-green">Bot</span></td><td><span class="badge badge-green">Confirmado</span></td></tr>
+                <tr><td>14:00</td><td>Carlos Lima</td><td>RPG</td><td><span class="badge badge-yellow">Telefone</span></td><td><span class="badge badge-yellow">Pendente</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ATENDIMENTO -->
+  <div id="mock-atendimento" class="sub-content">
+    <div class="mockup-frame">
+      <div class="mockup-titlebar">
+        <div class="mockup-dot r"></div><div class="mockup-dot y"></div><div class="mockup-dot g"></div>
+        <div class="mockup-url">https://painel.physiovilas.com.br/atendimento</div>
+      </div>
+      <div class="mockup-body">
+        <div class="mockup-sidebar">
+          <div class="sidebar-logo"><img src="https://www.physiovilas.com.br/doutor/uploads/0/logo/2025/10/emp-physiovilas-e5ec4.webp" alt="PhysioVilas" onerror="this.outerHTML='<strong style=color:#055BAA>PHYSIOVILAS</strong>'"></div>
+          <div class="sidebar-item">&#127968; Home</div>
+          <div class="sidebar-item active">&#128172; Atendimento</div>
+          <div class="sidebar-item">&#128197; Agendamentos</div>
+          <div class="sidebar-item">&#128202; Relat&oacute;rios</div>
+          <div class="sidebar-item">&#9881; Configura&ccedil;&otilde;es</div>
+        </div>
+        <div class="mockup-content" style="padding:0;">
+          <div style="padding:12px 16px; border-bottom:1px solid var(--border); display:flex; gap:8px; background:white;">
+            <button class="mock-btn" style="font-size:12px; padding:6px 12px;">Todas (12)</button>
+            <button class="mock-btn-outline" style="font-size:12px; padding:6px 12px;">Bot ativas (8)</button>
+            <button class="mock-btn-outline" style="font-size:12px; padding:6px 12px; border-color:var(--yellow); color:var(--yellow);">Transferidas (2)</button>
+            <button class="mock-btn-outline" style="font-size:12px; padding:6px 12px;">Finalizadas (2)</button>
+          </div>
+          <div class="mock-chat-layout" style="height:400px;">
+            <div class="mock-chat-list">
+              <div class="mock-chat-item" style="background:var(--yellow-bg); border-left:3px solid var(--yellow);">
+                <div class="chat-name">Pedro Almeida <span class="badge badge-yellow" style="font-size:9px;">TRANSFERIDO</span></div>
+                <div class="chat-preview">Preciso falar sobre meu plano...</div>
+                <div class="chat-meta"><span class="chat-time">14:32</span></div>
+              </div>
+              <div class="mock-chat-item selected">
+                <div class="chat-name">Maria Silva <span class="badge badge-green" style="font-size:9px;">BOT</span></div>
+                <div class="chat-preview">Consulta agendada para amanh&atilde;...</div>
+                <div class="chat-meta"><span class="chat-time">14:28</span></div>
+              </div>
+              <div class="mock-chat-item">
+                <div class="chat-name">Jo&atilde;o Santos <span class="badge badge-green" style="font-size:9px;">BOT</span></div>
+                <div class="chat-preview">Quais tratamentos voc&ecirc;s oferecem?</div>
+                <div class="chat-meta"><span class="chat-time">14:15</span></div>
+              </div>
+              <div class="mock-chat-item" style="background:var(--yellow-bg); border-left:3px solid var(--yellow);">
+                <div class="chat-name">Lucia Ferreira <span class="badge badge-yellow" style="font-size:9px;">TRANSFERIDO</span></div>
+                <div class="chat-preview">Quero remarcar minha consulta</div>
+                <div class="chat-meta"><span class="chat-time">13:50</span></div>
+              </div>
+              <div class="mock-chat-item" style="opacity:0.6;">
+                <div class="chat-name">Carlos Lima <span class="badge" style="background:#E5E7EB; font-size:9px;">FINALIZADO</span></div>
+                <div class="chat-preview">Obrigado!</div>
+                <div class="chat-meta"><span class="chat-time">12:40</span></div>
+              </div>
+            </div>
+            <div class="mock-chat-window">
+              <div class="mock-chat-header">
+                <div class="mock-chat-avatar">MS</div>
+                <div>
+                  <div style="font-weight:600; font-size:14px;">Maria Silva</div>
+                  <div style="font-size:11px; color:var(--text-light);">(11) 98765-4321 &bull; Paciente desde jan/2026</div>
+                </div>
+                <div style="margin-left:auto;">
+                  <button class="mock-btn-outline" style="font-size:11px; padding:4px 10px;">Ver perfil</button>
+                </div>
+              </div>
+              <div class="mock-chat-messages">
+                <div class="mock-msg inbound">
+                  Oi, quero agendar uma consulta
+                  <div class="msg-time">14:20</div>
+                </div>
+                <div class="mock-msg outbound">
+                  Ol&aacute;! Sou o assistente da PhysioVilas. Que tipo de tratamento voc&ecirc; procura?
+                  <div class="msg-time">14:20</div>
+                </div>
+                <div class="mock-msg inbound">
+                  RPG
+                  <div class="msg-time">14:21</div>
+                </div>
+                <div class="mock-msg outbound">
+                  &Oacute;timo! Temos esses hor&aacute;rios dispon&iacute;veis para RPG:<br><br>
+                  1. Amanh&atilde;, 28/03 &agrave;s 09:00<br>
+                  2. Amanh&atilde;, 28/03 &agrave;s 14:00<br>
+                  3. Sexta, 29/03 &agrave;s 10:00
+                  <div class="msg-time">14:21</div>
+                </div>
+                <div class="mock-msg inbound">
+                  Amanh&atilde; &agrave;s 9
+                  <div class="msg-time">14:22</div>
+                </div>
+                <div class="mock-msg outbound">
+                  Consulta agendada para amanh&atilde;, 28/03, &agrave;s 09:00 (RPG). At&eacute; l&aacute;!
+                  <div class="msg-time">14:22</div>
+                </div>
+              </div>
+              <div class="mock-chat-input">
+                <input type="text" placeholder="Digitar mensagem... (s&oacute; para conversas transferidas)">
+                <button>&#9654;</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AGENDAMENTOS -->
+  <div id="mock-agendamentos" class="sub-content">
+    <div class="mockup-frame">
+      <div class="mockup-titlebar">
+        <div class="mockup-dot r"></div><div class="mockup-dot y"></div><div class="mockup-dot g"></div>
+        <div class="mockup-url">https://painel.physiovilas.com.br/agendamentos</div>
+      </div>
+      <div class="mockup-body">
+        <div class="mockup-sidebar">
+          <div class="sidebar-logo"><img src="https://www.physiovilas.com.br/doutor/uploads/0/logo/2025/10/emp-physiovilas-e5ec4.webp" alt="PhysioVilas" onerror="this.outerHTML='<strong style=color:#055BAA>PHYSIOVILAS</strong>'"></div>
+          <div class="sidebar-item">&#127968; Home</div>
+          <div class="sidebar-item">&#128172; Atendimento</div>
+          <div class="sidebar-item active">&#128197; Agendamentos</div>
+          <div class="sidebar-item">&#128202; Relat&oacute;rios</div>
+          <div class="sidebar-item">&#9881; Configura&ccedil;&otilde;es</div>
+        </div>
+        <div class="mockup-content">
+          <div class="mock-calendar">
+            <div class="mock-cal-header">
+              <h4>Mar&ccedil;o 2026</h4>
+              <div class="mock-cal-nav">
+                <button>&larr; Anterior</button>
+                <button>Hoje</button>
+                <button>Pr&oacute;ximo &rarr;</button>
+              </div>
+            </div>
+            <div class="mock-cal-grid">
+              <div class="mock-cal-day-header">Seg</div>
+              <div class="mock-cal-day-header">Ter</div>
+              <div class="mock-cal-day-header">Qua</div>
+              <div class="mock-cal-day-header">Qui</div>
+              <div class="mock-cal-day-header">Sex</div>
+              <div class="mock-cal-day-header">S&aacute;b</div>
+              <div class="mock-cal-day-header">Dom</div>
+              <!-- Week -->
+              <div class="mock-cal-day"><div class="day-num">23</div><div class="mock-cal-event evt-bot">09:00 Maria - RPG</div><div class="mock-cal-event evt-manual">10:00 Jo&atilde;o - Pilates</div></div>
+              <div class="mock-cal-day"><div class="day-num">24</div><div class="mock-cal-event evt-bot">08:00 Ana - Fisio</div><div class="mock-cal-event evt-bot">14:00 Pedro - RPG</div><div class="mock-cal-event evt-cancelled">16:00 Lucia (canc.)</div></div>
+              <div class="mock-cal-day"><div class="day-num">25</div><div class="mock-cal-event evt-manual">09:00 Carlos - Pilates</div></div>
+              <div class="mock-cal-day"><div class="day-num">26</div><div class="mock-cal-event evt-bot">10:00 Fernanda - RPG</div><div class="mock-cal-event evt-bot">11:00 Roberto - Fisio</div></div>
+              <div class="mock-cal-day today"><div class="day-num">27</div><div class="mock-cal-event evt-bot">09:00 Maria - RPG</div><div class="mock-cal-event evt-bot">10:00 Jo&atilde;o - Pilates</div><div class="mock-cal-event evt-manual">14:00 Carlos - RPG</div></div>
+              <div class="mock-cal-day"><div class="day-num">28</div><div class="mock-cal-event evt-bot">09:00 Maria - RPG</div></div>
+              <div class="mock-cal-day" style="background:#F9FAFB;"><div class="day-num" style="color:#ccc;">29</div></div>
+              <!-- Next week -->
+              <div class="mock-cal-day"><div class="day-num">30</div><div class="mock-cal-event evt-bot">08:00 Ana - RPG</div></div>
+              <div class="mock-cal-day"><div class="day-num">31</div><div class="mock-cal-event evt-manual">10:00 Pedro - Fisio</div><div class="mock-cal-event evt-bot">15:00 Lucia - Pilates</div></div>
+              <div class="mock-cal-day" style="color:#ccc;"><div class="day-num">1</div></div>
+              <div class="mock-cal-day" style="color:#ccc;"><div class="day-num">2</div></div>
+              <div class="mock-cal-day" style="color:#ccc;"><div class="day-num">3</div></div>
+              <div class="mock-cal-day" style="color:#ccc;"><div class="day-num">4</div></div>
+              <div class="mock-cal-day" style="color:#ccc; background:#F9FAFB;"><div class="day-num">5</div></div>
+            </div>
+          </div>
+          <div style="display:flex; gap:16px; margin-top:12px; font-size:12px;">
+            <div><span style="display:inline-block;width:12px;height:12px;background:var(--green-bg);border-radius:3px;margin-right:4px;border:1px solid #065F46;"></span> Agendado pelo Bot</div>
+            <div><span style="display:inline-block;width:12px;height:12px;background:var(--blue-bg);border-radius:3px;margin-right:4px;border:1px solid #1E40AF;"></span> Manual</div>
+            <div><span style="display:inline-block;width:12px;height:12px;background:var(--red-bg);border-radius:3px;margin-right:4px;border:1px solid #991B1B;"></span> Cancelado</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RELATORIOS -->
+  <div id="mock-relatorios" class="sub-content">
+    <div class="mockup-frame">
+      <div class="mockup-titlebar">
+        <div class="mockup-dot r"></div><div class="mockup-dot y"></div><div class="mockup-dot g"></div>
+        <div class="mockup-url">https://painel.physiovilas.com.br/relatorios</div>
+      </div>
+      <div class="mockup-body">
+        <div class="mockup-sidebar">
+          <div class="sidebar-logo"><img src="https://www.physiovilas.com.br/doutor/uploads/0/logo/2025/10/emp-physiovilas-e5ec4.webp" alt="PhysioVilas" onerror="this.outerHTML='<strong style=color:#055BAA>PHYSIOVILAS</strong>'"></div>
+          <div class="sidebar-item">&#127968; Home</div>
+          <div class="sidebar-item">&#128172; Atendimento</div>
+          <div class="sidebar-item">&#128197; Agendamentos</div>
+          <div class="sidebar-item active">&#128202; Relat&oacute;rios</div>
+          <div class="sidebar-item">&#9881; Configura&ccedil;&otilde;es</div>
+        </div>
+        <div class="mockup-content">
+          <h3 style="margin-top:0;">Relat&oacute;rios</h3>
+          <div class="mock-report-filters">
+            <select class="mock-select"><option>Mar&ccedil;o 2026</option><option>Fevereiro 2026</option></select>
+            <select class="mock-select"><option>Todos os tipos</option><option>Atendimento</option><option>Agendamentos</option><option>Financeiro</option></select>
+            <button class="mock-btn" style="font-size:12px;">Exportar PDF</button>
+            <button class="mock-btn-outline" style="font-size:12px;">Exportar Excel</button>
+          </div>
+          <div class="mock-stat-row">
+            <div class="mock-stat"><div class="val" style="color:var(--green);">342</div><div class="lbl">Conversas no m&ecirc;s</div></div>
+            <div class="mock-stat"><div class="val" style="color:var(--blue);">187</div><div class="lbl">Agendamentos</div></div>
+            <div class="mock-stat"><div class="val" style="color:var(--primary);">78%</div><div class="lbl">Resolu&ccedil;&atilde;o Bot</div></div>
+            <div class="mock-stat"><div class="val" style="color:var(--yellow);">2.3 min</div><div class="lbl">Tempo m&eacute;dio resposta</div></div>
+          </div>
+          <div class="mock-chart">
+            <div class="mock-chart-title">Agendamentos por semana</div>
+            <div class="mock-bar-chart">
+              <div class="mock-bar" style="height:50%;"><span class="mock-bar-label">S1</span></div>
+              <div class="mock-bar" style="height:65%;"><span class="mock-bar-label">S2</span></div>
+              <div class="mock-bar" style="height:75%;"><span class="mock-bar-label">S3</span></div>
+              <div class="mock-bar" style="height:90%;"><span class="mock-bar-label">S4</span></div>
+            </div>
+          </div>
+          <div class="mock-chart">
+            <div class="mock-chart-title">Detalhamento</div>
+            <table style="width:100%; font-size:12px;">
+              <thead><tr><th>M&eacute;trica</th><th>Valor</th><th>vs. M&ecirc;s Anterior</th></tr></thead>
+              <tbody>
+                <tr><td>Total de conversas</td><td>342</td><td style="color:var(--green);">+12%</td></tr>
+                <tr><td>Agendamentos via bot</td><td>145</td><td style="color:var(--green);">+23%</td></tr>
+                <tr><td>Transfer&ecirc;ncias para humano</td><td>42</td><td style="color:var(--red);">+5%</td></tr>
+                <tr><td>Taxa de no-show</td><td>8%</td><td style="color:var(--green);">-3%</td></tr>
+                <tr><td>Novos pacientes (via bot)</td><td>31</td><td style="color:var(--green);">+18%</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIGURACOES -->
+  <div id="mock-config" class="sub-content">
+    <div class="mockup-frame">
+      <div class="mockup-titlebar">
+        <div class="mockup-dot r"></div><div class="mockup-dot y"></div><div class="mockup-dot g"></div>
+        <div class="mockup-url">https://painel.physiovilas.com.br/configuracoes</div>
+      </div>
+      <div class="mockup-body">
+        <div class="mockup-sidebar">
+          <div class="sidebar-logo"><img src="https://www.physiovilas.com.br/doutor/uploads/0/logo/2025/10/emp-physiovilas-e5ec4.webp" alt="PhysioVilas" onerror="this.outerHTML='<strong style=color:#055BAA>PHYSIOVILAS</strong>'"></div>
+          <div class="sidebar-item">&#127968; Home</div>
+          <div class="sidebar-item">&#128172; Atendimento</div>
+          <div class="sidebar-item">&#128197; Agendamentos</div>
+          <div class="sidebar-item">&#128202; Relat&oacute;rios</div>
+          <div class="sidebar-item active">&#9881; Configura&ccedil;&otilde;es</div>
+        </div>
+        <div class="mockup-content">
+          <h3 style="margin-top:0;">Configura&ccedil;&otilde;es do Bot</h3>
+          <div class="mock-config-tabs">
+            <div class="mock-config-tab active">FAQ</div>
+            <div class="mock-config-tab">Fluxos do Bot</div>
+            <div class="mock-config-tab">Hor&aacute;rios</div>
+            <div class="mock-config-tab">Usu&aacute;rios</div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <div style="font-size:14px; color:var(--text-light);">12 perguntas cadastradas</div>
+            <button class="mock-btn" style="font-size:12px;">+ Nova Pergunta</button>
+          </div>
+          <div class="mock-faq-item">
+            <div>
+              <div class="faq-q">Quais tratamentos a cl&iacute;nica oferece?</div>
+              <div class="faq-cat"><span class="badge badge-blue">Tratamentos</span></div>
+            </div>
+            <div class="mock-faq-actions">
+              <button>Editar</button>
+              <button style="color:var(--red); border-color:var(--red);">Excluir</button>
+            </div>
+          </div>
+          <div class="mock-faq-item">
+            <div>
+              <div class="faq-q">Qual o endere&ccedil;o da cl&iacute;nica?</div>
+              <div class="faq-cat"><span class="badge badge-purple">Localiza&ccedil;&atilde;o</span></div>
+            </div>
+            <div class="mock-faq-actions">
+              <button>Editar</button>
+              <button style="color:var(--red); border-color:var(--red);">Excluir</button>
+            </div>
+          </div>
+          <div class="mock-faq-item">
+            <div>
+              <div class="faq-q">Voc&ecirc;s aceitam conv&ecirc;nio?</div>
+              <div class="faq-cat"><span class="badge badge-green">Planos</span></div>
+            </div>
+            <div class="mock-faq-actions">
+              <button>Editar</button>
+              <button style="color:var(--red); border-color:var(--red);">Excluir</button>
+            </div>
+          </div>
+          <div class="mock-faq-item">
+            <div>
+              <div class="faq-q">Qual o valor da consulta?</div>
+              <div class="faq-cat"><span class="badge badge-green">Planos</span></div>
+            </div>
+            <div class="mock-faq-actions">
+              <button>Editar</button>
+              <button style="color:var(--red); border-color:var(--red);">Excluir</button>
+            </div>
+          </div>
+          <div class="mock-faq-item">
+            <div>
+              <div class="faq-q">Qual o hor&aacute;rio de funcionamento?</div>
+              <div class="faq-cat"><span class="badge badge-purple">Localiza&ccedil;&atilde;o</span></div>
+            </div>
+            <div class="mock-faq-actions">
+              <button>Editar</button>
+              <button style="color:var(--red); border-color:var(--red);">Excluir</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== ROADMAP ==================== -->
+<div id="roadmap" class="section">
+  <h2>Calend&aacute;rio de Desenvolvimento</h2>
+  <p>Abril a Dezembro 2026 &mdash; Equipe: 3 devs &mdash; Sprints de 2 semanas</p>
+
+  <!-- FORA DO MVP (compacto) -->
+  <div class="card" style="margin-bottom:24px; border-left:4px solid var(--red);">
+    <h3 style="margin-top:0; font-size:15px; color:var(--red);">Fora do MVP</h3>
+    <p style="margin:0; font-size:13px; color:var(--text-light);">Lembretes autom&aacute;ticos via WhatsApp &bull; Mensagens de marketing &bull; IA / NLP &bull; M&oacute;dulo financeiro completo (ETL) &bull; Integra&ccedil;&atilde;o com pagamentos &bull; App mobile nativo</p>
+  </div>
+
+  <!-- TIMELINE CALENDAR -->
+  <style>
+    .timeline { position:relative; padding-left:0; }
+    .tl-month { display:flex; gap:16px; margin-bottom:4px; align-items:stretch; }
+    .tl-month-label { width:100px; flex-shrink:0; text-align:right; padding:16px 16px 16px 0; font-weight:700; font-size:15px; color:var(--primary); position:relative; }
+    .tl-month-label::after { content:''; position:absolute; right:0; top:0; bottom:0; width:3px; background:var(--primary); border-radius:2px; }
+    .tl-month-label .tl-month-sub { font-size:11px; font-weight:400; color:var(--text-light); display:block; }
+    .tl-sprints { flex:1; display:flex; gap:8px; padding:8px 0; flex-wrap:wrap; }
+    .tl-sprint { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; flex:1; min-width:220px; transition:all .2s; cursor:pointer; }
+    .tl-sprint:hover { border-color:var(--accent); box-shadow: 0 2px 8px rgba(234,126,38,0.15); }
+    .tl-sprint-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+    .tl-sprint-num { font-size:11px; font-weight:600; color:var(--accent); text-transform:uppercase; }
+    .tl-sprint-title { font-size:14px; font-weight:600; margin-bottom:4px; }
+    .tl-sprint-desc { font-size:12px; color:var(--text-light); line-height:1.5; }
+    .tl-sprint-tasks { margin-top:8px; font-size:12px; }
+    .tl-sprint-tasks div { padding:2px 0; display:flex; align-items:center; gap:6px; }
+    .tl-sprint-tasks div::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--primary); flex-shrink:0; }
+    .tl-phase { background:var(--primary); color:white; padding:6px 16px; border-radius:8px; font-size:12px; font-weight:600; margin:16px 0 8px; display:inline-block; }
+    .tl-phase.phase-2 { background:var(--accent); }
+    .tl-phase.phase-3 { background:var(--green); }
+    .tl-phase.phase-4 { background:#8B5CF6; }
+    .tl-divider { border:none; border-top:2px dashed var(--border); margin:20px 0; }
+  </style>
+
+  <!-- FASE 1 -->
+  <div class="tl-phase">FASE 1 &mdash; Setup &amp; Planejamento</div>
+
+  <div class="timeline">
+    <div class="tl-month">
+      <div class="tl-month-label">Abril<span class="tl-month-sub">2026</span></div>
+      <div class="tl-sprints">
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 1</span><span class="badge badge-blue">01-14 Abr</span></div>
+          <div class="tl-sprint-title">Defini&ccedil;&atilde;o de Stack</div>
+          <div class="tl-sprint-tasks">
+            <div>Definir linguagem/framework front e back com a equipe</div>
+            <div>Avaliar libs: ORM, HTTP client, auth, PDF/Excel export</div>
+            <div>Documentar ADRs (Architecture Decision Records)</div>
+            <div>Criar conta Meta Business + iniciar verifica&ccedil;&atilde;o WhatsApp</div>
+          </div>
+        </div>
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 2</span><span class="badge badge-blue">15-28 Abr</span></div>
+          <div class="tl-sprint-title">Setup do Reposit&oacute;rio &amp; Infra</div>
+          <div class="tl-sprint-tasks">
+            <div>Criar reposit&oacute;rio monorepo (front + back)</div>
+            <div>Docker Compose: api + postgres + frontend</div>
+            <div>CI/CD b&aacute;sico (lint, build, testes)</div>
+            <div>Setup VPS, dom&iacute;nio, HTTPS</div>
+            <div>Configurar Google Service Account + Calendar API</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <hr class="tl-divider">
+
+  <!-- FASE 2 -->
+  <div class="tl-phase phase-2">FASE 2 &mdash; Desenvolvimento Core</div>
+
+  <div class="timeline">
+    <div class="tl-month">
+      <div class="tl-month-label">Maio<span class="tl-month-sub">2026</span></div>
+      <div class="tl-sprints">
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 3</span><span class="badge badge-yellow">01-14 Mai</span></div>
+          <div class="tl-sprint-title">Banco de Dados + Auth</div>
+          <div class="tl-sprint-tasks">
+            <div>Criar migrations: patients, users, conversations, messages</div>
+            <div>Endpoints de auth: login, refresh, middleware JWT</div>
+            <div>CRUD de usu&aacute;rios com controle de perfil (role)</div>
+            <div>Seed de dados de teste</div>
+          </div>
+        </div>
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 4</span><span class="badge badge-yellow">15-28 Mai</span></div>
+          <div class="tl-sprint-title">Motor do Bot &mdash; Flow Engine</div>
+          <div class="tl-sprint-tasks">
+            <div>Webhook handler: receber + validar payload da Meta</div>
+            <div>Flow engine rule-based: &aacute;rvore de decis&atilde;o configur&aacute;vel</div>
+            <div>Ger&ecirc;ncia de estado da conversa (JSONB context)</div>
+            <div>Envio de mensagens: text, buttons, list via Cloud API</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-month">
+      <div class="tl-month-label">Junho<span class="tl-month-sub">2026</span></div>
+      <div class="tl-sprints">
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 5</span><span class="badge badge-yellow">01-14 Jun</span></div>
+          <div class="tl-sprint-title">Integra&ccedil;&atilde;o Google Agenda</div>
+          <div class="tl-sprint-tasks">
+            <div>Consulta de hor&aacute;rios dispon&iacute;veis (freeBusy)</div>
+            <div>Cria&ccedil;&atilde;o de eventos (agendamento pelo bot)</div>
+            <div>Webhook do Google Calendar (sync bidirecional)</div>
+            <div>Tabela appointments + l&oacute;gica de status</div>
+          </div>
+        </div>
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 6</span><span class="badge badge-yellow">15-28 Jun</span></div>
+          <div class="tl-sprint-title">Bot Completo &mdash; Fluxos Integrados</div>
+          <div class="tl-sprint-tasks">
+            <div>Fluxo de agendamento completo (bot + agenda)</div>
+            <div>Fluxo de FAQ (faq_entries configur&aacute;vel)</div>
+            <div>Fluxo de transfer&ecirc;ncia para humano</div>
+            <div>Triagem: novo paciente, retorno, d&uacute;vida, urg&ecirc;ncia</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-month">
+      <div class="tl-month-label">Julho<span class="tl-month-sub">2026</span></div>
+      <div class="tl-sprints">
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 7</span><span class="badge badge-yellow">01-14 Jul</span></div>
+          <div class="tl-sprint-title">Frontend &mdash; Layout Base + Home</div>
+          <div class="tl-sprint-tasks">
+            <div>Layout base: sidebar, header, roteamento, auth guard</div>
+            <div>Tela de Login</div>
+            <div>Tela Home: stats do dia, gr&aacute;ficos, pr&oacute;ximas consultas</div>
+            <div>Integra&ccedil;&atilde;o com API de KPIs</div>
+          </div>
+        </div>
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 8</span><span class="badge badge-yellow">15-28 Jul</span></div>
+          <div class="tl-sprint-title">Frontend &mdash; Atendimento (Chat)</div>
+          <div class="tl-sprint-tasks">
+            <div>Tela Atendimento: lista de conversas + chat</div>
+            <div>WebSocket: conversas em tempo real</div>
+            <div>Filtros por status (ativas, transferidas, finalizadas)</div>
+            <div>A&ccedil;&atilde;o: assumir conversa + enviar resposta manual</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-month">
+      <div class="tl-month-label">Agosto<span class="tl-month-sub">2026</span></div>
+      <div class="tl-sprints">
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 9</span><span class="badge badge-yellow">01-14 Ago</span></div>
+          <div class="tl-sprint-title">Frontend &mdash; Agendamentos + Relat&oacute;rios</div>
+          <div class="tl-sprint-tasks">
+            <div>Tela Agendamentos: calend&aacute;rio visual (semana/m&ecirc;s)</div>
+            <div>Eventos por origem (bot / manual / cancelado)</div>
+            <div>Tela Relat&oacute;rios: filtros + m&eacute;tricas + export PDF/Excel</div>
+          </div>
+        </div>
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 10</span><span class="badge badge-yellow">15-28 Ago</span></div>
+          <div class="tl-sprint-title">Frontend &mdash; Configura&ccedil;&otilde;es</div>
+          <div class="tl-sprint-tasks">
+            <div>Tela Configura&ccedil;&otilde;es: CRUD de FAQ</div>
+            <div>Editor de fluxos do bot (bot_flows JSONB)</div>
+            <div>Ger&ecirc;ncia de hor&aacute;rios de atendimento</div>
+            <div>Ger&ecirc;ncia de usu&aacute;rios (criar, editar role, ativar/desativar)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-month">
+      <div class="tl-month-label">Setembro<span class="tl-month-sub">2026</span></div>
+      <div class="tl-sprints">
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 11</span><span class="badge badge-yellow">01-14 Set</span></div>
+          <div class="tl-sprint-title">Integra&ccedil;&atilde;o Total + Polish</div>
+          <div class="tl-sprint-tasks">
+            <div>Conectar todos os endpoints front ↔ back</div>
+            <div>Controle de acesso por perfil no frontend</div>
+            <div>Responsividade (mobile-friendly)</div>
+            <div>Tratamento de erros e loading states</div>
+          </div>
+        </div>
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 12</span><span class="badge badge-yellow">15-28 Set</span></div>
+          <div class="tl-sprint-title">Seguran&ccedil;a &amp; LGPD</div>
+          <div class="tl-sprint-tasks">
+            <div>Criptografia de CPF no banco (pgcrypto)</div>
+            <div>Audit trail: logs de acesso a dados de pacientes</div>
+            <div>Valida&ccedil;&atilde;o de webhook signature (Meta)</div>
+            <div>Rate limiting + sanitiza&ccedil;&atilde;o de inputs</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <hr class="tl-divider">
+
+  <!-- FASE 3 -->
+  <div class="tl-phase phase-3">FASE 3 &mdash; Testes &amp; Valida&ccedil;&atilde;o</div>
+
+  <div class="timeline">
+    <div class="tl-month">
+      <div class="tl-month-label">Outubro<span class="tl-month-sub">2026</span></div>
+      <div class="tl-sprints">
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 13</span><span class="badge badge-green">01-14 Out</span></div>
+          <div class="tl-sprint-title">Testes Automatizados</div>
+          <div class="tl-sprint-tasks">
+            <div>Testes unit&aacute;rios: flow engine, agenda sync, auth</div>
+            <div>Testes de integra&ccedil;&atilde;o: webhook → bot → agenda → banco</div>
+            <div>Teste de carga: 5 conversas simult&acirc;neas</div>
+            <div>Teste de seguran&ccedil;a: LGPD compliance check</div>
+          </div>
+        </div>
+        <div class="tl-sprint">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 14</span><span class="badge badge-green">15-28 Out</span></div>
+          <div class="tl-sprint-title">UAT + Corre&ccedil;&otilde;es</div>
+          <div class="tl-sprint-tasks">
+            <div>UAT com equipe da cl&iacute;nica (meta: &ge;80% aprova&ccedil;&atilde;o)</div>
+            <div>Valida&ccedil;&atilde;o de conte&uacute;do FAQ com equipe cl&iacute;nica</div>
+            <div>Bug fixes e ajustes de UX</div>
+            <div>Valida&ccedil;&atilde;o dos dashboards com dados reais</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <hr class="tl-divider">
+
+  <!-- FASE 4 -->
+  <div class="tl-phase phase-4">FASE 4 &mdash; Deploy &amp; Go-Live</div>
+
+  <div class="timeline">
+    <div class="tl-month">
+      <div class="tl-month-label">Novembro<span class="tl-month-sub">2026</span></div>
+      <div class="tl-sprints">
+        <div class="tl-sprint" style="border-color:var(--accent);">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 15</span><span class="badge badge-purple">01-14 Nov</span></div>
+          <div class="tl-sprint-title">Deploy na VPS + Go-Live Piloto</div>
+          <div class="tl-sprint-tasks">
+            <div>Deploy final na VPS de produ&ccedil;&atilde;o</div>
+            <div>Migra&ccedil;&atilde;o de dados reais (pacientes, agenda)</div>
+            <div>Treinamento equipe de atendimento (5 dias)</div>
+            <div>Treinamento dashboard para diretoria (2 dias)</div>
+            <div>Go-live piloto: 20% dos pacientes</div>
+          </div>
+        </div>
+        <div class="tl-sprint" style="border-color:var(--accent);">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 16</span><span class="badge badge-purple">15-28 Nov</span></div>
+          <div class="tl-sprint-title">Go-Live Completo</div>
+          <div class="tl-sprint-tasks">
+            <div>Abertura para 100% dos pacientes</div>
+            <div>Monitoramento intensivo</div>
+            <div>Ajustes finos baseados em feedback real</div>
+            <div>Hotfixes se necess&aacute;rio</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tl-month">
+      <div class="tl-month-label">Dezembro<span class="tl-month-sub">2026</span></div>
+      <div class="tl-sprints">
+        <div class="tl-sprint" style="border-color:var(--green); background:var(--green-bg);">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 17</span><span class="badge badge-green">01-14 Dez</span></div>
+          <div class="tl-sprint-title">Hipercare + Estabiliza&ccedil;&atilde;o</div>
+          <div class="tl-sprint-tasks">
+            <div>Suporte intensivo p&oacute;s-implanta&ccedil;&atilde;o</div>
+            <div>Monitoramento de m&eacute;tricas (uptime, tempo de resposta)</div>
+            <div>Corre&ccedil;&otilde;es de bugs encontrados em produ&ccedil;&atilde;o</div>
+          </div>
+        </div>
+        <div class="tl-sprint" style="border-color:var(--green); background:var(--green-bg);">
+          <div class="tl-sprint-header"><span class="tl-sprint-num">Sprint 18</span><span class="badge badge-green">15-28 Dez</span></div>
+          <div class="tl-sprint-title">Encerramento &amp; Documenta&ccedil;&atilde;o</div>
+          <div class="tl-sprint-tasks">
+            <div>Documenta&ccedil;&atilde;o t&eacute;cnica final</div>
+            <div>Runbook de opera&ccedil;&atilde;o (deploy, backup, rollback)</div>
+            <div>Li&ccedil;&otilde;es aprendidas + aceite formal</div>
+            <div>MVP conclu&iacute;do e rodando na VPS &#10003;</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="cost-box" style="margin-top:32px;">
+    <div class="cost-label">Cronograma total</div>
+    <div class="cost-total" style="font-size:28px;">9 meses &bull; 18 sprints &bull; 3 devs</div>
+    <div class="cost-label" style="margin-top:8px;">Abril &rarr; Dezembro 2026 &mdash; Sistema rodando em produ&ccedil;&atilde;o at&eacute; o fim do ano</div>
+  </div>
+</div>
+
+<script>
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function toggleFlowDetail(el, id) {
+  const panel = document.getElementById(id);
+  const wasShown = panel.classList.contains('show');
+  // close all
+  document.querySelectorAll('.flow-step').forEach(s => s.classList.remove('active-step'));
+  document.querySelectorAll('#fluxo .detail-panel').forEach(p => p.classList.remove('show'));
+  if (!wasShown) {
+    panel.classList.add('show');
+    el.classList.add('active-step');
+  }
+}
+
+function toggleArch(el, id) {
+  const panel = document.getElementById(id);
+  const wasShown = panel.classList.contains('show');
+  document.querySelectorAll('.arch-layer').forEach(l => l.classList.remove('highlighted'));
+  document.querySelectorAll('#arquitetura .detail-panel').forEach(p => p.classList.remove('show'));
+  if (!wasShown) {
+    panel.classList.add('show');
+    el.classList.add('highlighted');
+  }
+}
+
+function showMockup(id) {
+  document.querySelectorAll('.sub-content').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+
+</body>
+</html>
