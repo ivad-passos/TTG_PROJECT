@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhysioVilas — MVP Atendimento WhatsApp</title>
+<style>
+  /* Identidade Visual capturada da Arquitetura */
+  :root {
+    --primary: #055BAA;
+    --primary-light: #E8F0F9;
+    --accent: #EA7E26;
+    --accent-light: #FDF0E4;
+    --bg: #F8F9FA;
+    --card: #FFFFFF;
+    --text: #1A1A2E;
+    --text-light: #6B7280;
+    --border: #E5E7EB;
+    --green: #10B981;
+    --green-bg: #D1FAE5;
+    --red: #EF4444;
+    --sidebar-w: 240px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; display: flex; height: 100vh; overflow: hidden; }
+
+  /* Estrutura Base */
+  .sidebar { width: var(--sidebar-w); background: var(--card); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .sidebar-logo { padding: 20px; border-bottom: 1px solid var(--border); text-align: center; }
+  .sidebar-logo img { max-width: 100%; height: 40px; }
+  .sidebar-menu { flex: 1; padding: 10px 0; overflow-y: auto; }
+  .menu-item { padding: 12px 20px; color: var(--text-light); cursor: pointer; display: flex; align-items: center; gap: 10px; font-weight: 500; transition: all 0.2s; }
+  .menu-item:hover { background: var(--primary-light); color: var(--primary); }
+  .menu-item.active { background: var(--primary-light); color: var(--primary); border-right: 4px solid var(--primary); }
+  
+  .main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .header { height: 60px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; }
+  .wa-status { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--green); background: var(--green-bg); padding: 6px 12px; border-radius: 20px; }
+  .wa-status.disconnected { color: var(--red); background: #FEE2E2; }
+  
+  .content-area { flex: 1; padding: 24px; overflow-y: auto; }
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadeIn 0.3s; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Componentes Genéricos */
+  h2 { margin-bottom: 20px; color: var(--primary); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .btn { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; transition: 0.2s; }
+  .btn:hover { background: #044a8c; }
+  .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--primary); padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .btn-accent { background: var(--accent); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .input-group { margin-bottom: 15px; }
+  .input-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: var(--text-light); }
+  .input-group input, .input-group select, .input-group textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-family: inherit; }
+  
+  /* Tela de Chat */
+  .chat-container { display: flex; height: calc(100vh - 150px); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card); }
+  .chat-list { width: 300px; border-right: 1px solid var(--border); overflow-y: auto; }
+  .chat-item { padding: 15px; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .chat-item:hover { background: var(--bg); }
+  .chat-item.active { background: var(--primary-light); border-left: 3px solid var(--primary); }
+  .chat-name { font-weight: 600; display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .badge { font-size: 10px; padding: 2px 6px; border-radius: 10px; font-weight: bold; }
+  .badge-bot { background: var(--primary-light); color: var(--primary); }
+  .badge-manual { background: var(--accent-light); color: var(--accent); }
+  
+  .chat-window { flex: 1; display: flex; flex-direction: column; background: #E5DDD5; } /* Cor clássica bg WhatsApp */
+  .chat-header { padding: 15px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 60%; padding: 10px 15px; border-radius: 12px; font-size: 14px; position: relative; }
+  .msg-in { background: white; align-self: flex-start; border-top-left-radius: 0; }
+  .msg-out { background: #DCF8C6; align-self: flex-end; border-top-right-radius: 0; }
+  .chat-input-area { padding: 15px; background: var(--card); display: flex; gap: 10px; }
+  .chat-input-area input { flex: 1; padding: 12px 15px; border: 1px solid var(--border); border-radius: 25px; outline: none; }
+  
+  /* Grid Cards (Dashboard) */
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .stat-card { text-align: center; }
+  .stat-card h3 { font-size: 32px; color: var(--primary); margin-bottom: 5px; }
+  .stat-card p { color: var(--text-light); font-size: 14px; }
+
+  /* Login overlay */
+  #login-screen { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: var(--primary-light); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+  .login-card { background: white; padding: 40px; border-radius: 16px; width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; }
+  .login-card img { height: 50px; margin-bottom: 20px; }
+</style>
+</head>
+<body>
+
+<!-- TELA DE LOGIN (Sobreposição inicial) -->
+<div id="login-screen">
+  <div class="login-card">
+    <img src="https://www.physiovilas.com.br/doutor/uploads/0/logo/2025/10/emp-physiovilas-e5ec4.webp" alt="PhysioVilas">
+    <h3 style="margin-bottom: 20px; color: var(--text);">Acesso ao Sistema</h3>
+    <div class="input-group" style="text-align: left;">
+      <label>E-mail</label>
+      <input type="email" value="admin@physiovilas.com.br">
+    </div>
+    <div class="input-group" style="text-align: left;">
+      <label>Senha</label>
+      <input type="password" value="********">
+    </div>
+    <button class="btn" style="width: 100%; margin-top: 10px;" onclick="doLogin()">Entrar</button>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="sidebar-logo">
+    <img src="https://www.physiovilas.com.br/doutor/uploads/0/logo/2025/10/emp-physiovilas-e5ec4.webp" alt="PhysioVilas">
+  </div>
+  <div class="sidebar-menu">
+    <div class="menu-item active" onclick="nav('dashboard', this)">📊 Dashboard</div>
+    <div class="menu-item" onclick="nav('conversas', this)">💬 Conversas</div>
+    <div class="menu-item" onclick="nav('config-bot', this)">🤖 Configuração do Bot</div>
+    <div class="menu-item" onclick="nav('config-empresa', this)">🏢 Empresa</div>
+    <div class="menu-item" onclick="nav('whatsapp', this)">📱 Integração WhatsApp</div>
+    <div class="menu-item" onclick="nav('testes', this)">🧪 Chat de Testes</div>
+  </div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main-content">
+  <div class="header">
+    <div style="font-weight: 600; color: var(--primary);">Plataforma de Atendimento</div>
+    <div class="wa-status">🟢 WhatsApp Conectado (+55 11 9999-9999)</div>
+  </div>
+  
+  <div class="content-area">
+    
+    <!-- 5.2 DASHBOARD -->
+    <div id="dashboard" class="screen active">
+      <h2>Dashboard Inicial</h2>
+      <div class="grid-3">
+        <div class="card stat-card">
+          <h3>24</h3>
+          <p>Conversas Ativas Hoje</p>
+        </div>
+        <div class="card stat-card">
+          <h3 style="color: var(--accent);">5</h3>
+          <p>Aguardando Humano</p>
+        </div>
+        <div class="card stat-card">
+          <h3 style="color: var(--green);">18</h3>
+          <p>Resolvidos pelo Bot</p>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Atalhos Rápidos</h3>
+        <div style="display: flex; gap: 10px; margin-top: 15px;">
+          <button class="btn" onclick="nav('conversas', document.querySelectorAll('.menu-item')[1])">Ir para Atendimento</button>
+          <button class="btn-outline" onclick="nav('whatsapp', document.querySelectorAll('.menu-item')[4])">Ver Status WhatsApp</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5.3 CONVERSAS -->
+    <div id="conversas" class="screen">
+      <h2>Painel de Conversas</h2>
+      <div class="chat-container">
+        <!-- Lista -->
+        <div class="chat-list">
+          <div class="chat-item active">
+            <div class="chat-name">João Silva <span class="badge badge-manual">HUMANO</span></div>
+            <div style="font-size: 12px; color: var(--text-light);">Gostaria de agendar...</div>
+          </div>
+          <div class="chat-item">
+            <div class="chat-name">Maria Souza <span class="badge badge-bot">BOT</span></div>
+            <div style="font-size: 12px; color: var(--text-light);">Menu principal enviado</div>
+          </div>
+          <div class="chat-item">
+            <div class="chat-name">Carlos Lima <span class="badge badge-bot">BOT</span></div>
+            <div style="font-size: 12px; color: var(--text-light);">Consultando horários...</div>
+          </div>
+        </div>
+        <!-- Chat Principal -->
+        <div class="chat-window">
+          <div class="chat-header">
+            <div>
+              <strong>João Silva</strong><br>
+              <small style="color: var(--text-light);">+55 11 98765-4321</small>
+            </div>
+            <div style="display: flex; gap: 10px;">
+              <button class="btn-outline" style="padding: 6px 12px; font-size: 12px;">Voltar para o Bot</button>
+              <button class="btn-accent" style="padding: 6px 12px; font-size: 12px;">Assumir Atendimento</button>
+            </div>
+          </div>
+          <div class="chat-messages">
+            <div class="msg msg-in">Olá, gostaria de saber se atendem Unimed.</div>
+            <div class="msg msg-out">Olá, João! Sou o assistente virtual da PhysioVilas. Sim, aceitamos Unimed! Deseja agendar uma avaliação?</div>
+            <div class="msg msg-in">Sim, por favor. Pode ser com um humano?</div>
+          </div>
+          <div class="chat-input-area">
+            <input type="text" placeholder="Digite sua mensagem manual aqui...">
+            <button class="btn">Enviar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5.4 CONFIGURAÇÃO DO BOT -->
+    <div id="config-bot" class="screen">
+      <h2>Configuração do Chatbot</h2>
+      <div class="card">
+        <h3>Presets & Mensagens Fixas</h3>
+        <div class="grid-3" style="margin-top: 15px;">
+          <div class="input-group">
+            <label>Saudação Inicial</label>
+            <textarea rows="3">Olá! Sou o assistente virtual da PhysioVilas. Como posso ajudar hoje?</textarea>
+          </div>
+          <div class="input-group">
+            <label>Mensagem Fora do Horário</label>
+            <textarea rows="3">Neste momento nossa clínica está fechada. Seu atendimento será priorizado no próximo dia útil.</textarea>
+          </div>
+          <div class="input-group">
+            <label>Encaminhamento Humano</label>
+            <textarea rows="3">Vou transferir você para um de nossos especialistas. Aguarde um momento.</textarea>
+          </div>
+        </div>
+        <button class="btn">Salvar Presets</button>
+      </div>
+      <div class="card">
+        <h3>Perguntas Frequentes (FAQ)</h3>
+        <div style="border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-top: 10px; display: flex; justify-content: space-between;">
+          <div><strong>Qual o horário de funcionamento?</strong> <br><small>Seg a Sex, das 8h às 18h.</small></div>
+          <button class="btn-outline" style="padding: 5px 10px;">Editar</button>
+        </div>
+        <div style="border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-top: 10px; display: flex; justify-content: space-between;">
+          <div><strong>Onde estão localizados?</strong> <br><small>Rua das Clínicas, 123 - Centro.</small></div>
+          <button class="btn-outline" style="padding: 5px 10px;">Editar</button>
+        </div>
+        <button class="btn" style="margin-top: 15px;">+ Adicionar Nova Pergunta</button>
+      </div>
+    </div>
+
+    <!-- 5.5 CONFIGURAÇÕES DA EMPRESA -->
+    <div id="config-empresa" class="screen">
+      <h2>Configurações da Empresa</h2>
+      <div class="card">
+        <h3>Dados Institucionais</h3>
+        <div class="grid-3" style="margin-top: 15px;">
+          <div class="input-group"><label>Nome da Empresa</label><input type="text" value="PhysioVilas Clínica"></div>
+          <div class="input-group"><label>Telefone Comercial</label><input type="text" value="+55 11 9999-9999"></div>
+          <div class="input-group"><label>E-mail de Contato</label><input type="text" value="contato@physiovilas.com.br"></div>
+        </div>
+        <div class="input-group"><label>Endereço Completo</label><input type="text" value="Rua das Clínicas, 123 - Bairro Saúde, São Paulo/SP"></div>
+      </div>
+      <div class="card">
+        <h3>Horários de Atendimento Automático</h3>
+        <div class="grid-3" style="margin-top: 15px;">
+          <div class="input-group"><label>Dias Úteis</label><input type="text" value="08:00 às 18:00"></div>
+          <div class="input-group"><label>Sábados</label><input type="text" value="08:00 às 12:00"></div>
+          <div class="input-group"><label>Domingos/Feriados</label><input type="text" value="Fechado"></div>
+        </div>
+        <button class="btn">Salvar Configurações</button>
+      </div>
+    </div>
+
+    <!-- 5.6 INTEGRAÇÃO WHATSAPP -->
+    <div id="whatsapp" class="screen">
+      <h2>Integração WhatsApp</h2>
+      <div class="card" style="display: flex; gap: 40px; align-items: center;">
+        <div style="flex: 1;">
+          <h3>Status da Conexão</h3>
+          <p style="margin: 10px 0; color: var(--text-light);">A plataforma está atualmente conectada e escutando mensagens para o número <strong>+55 11 9999-9999</strong>.</p>
+          <div class="wa-status" style="display: inline-block; margin-bottom: 20px;">🟢 Conectado e Operante</div>
+          <br>
+          <button class="btn-outline" style="color: var(--red); border-color: var(--red);">Desconectar Sessão</button>
+        </div>
+        <div style="background: var(--bg); padding: 20px; border-radius: 12px; border: 1px dashed var(--border); text-align: center;">
+          <div style="width: 200px; height: 200px; background: white; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border);">
+            <span style="color: var(--text-light); font-size: 12px;">QR Code<br>(Oculto pois já está conectado)</span>
+          </div>
+          <button class="btn" style="width: 100%;">Gerar Novo QR Code</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5.7 CHAT DE TESTES -->
+    <div id="testes" class="screen">
+      <h2>Chat de Testes Internos</h2>
+      <p style="margin-bottom: 20px; color: var(--text-light);">Use este ambiente para validar o comportamento e os fluxos do robô sem afetar clientes reais.</p>
+      
+      <div class="chat-window" style="height: 500px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border);">
+        <div class="chat-header" style="background: var(--primary-light);">
+          <strong>Ambiente de Teste (Simulador)</strong>
+          <button class="btn-outline" style="padding: 5px 10px; font-size: 12px;" onclick="document.querySelector('#testes .chat-messages').innerHTML=''">Limpar Conversa</button>
+        </div>
+        <div class="chat-messages">
+          <div class="msg msg-out">Olá! Como a PhysioVilas pode te ajudar hoje?</div>
+        </div>
+        <div class="chat-input-area">
+          <input type="text" placeholder="Digite uma mensagem como se fosse um cliente...">
+          <button class="btn">Simular Envio</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // Função para fechar tela de login
+  function doLogin() {
+    document.getElementById('login-screen').style.display = 'none';
+  }
+
+  // Função para navegação no painel
+  function nav(screenId, element) {
+    // Esconder todas as telas
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    // Mostrar a tela desejada
+    document.getElementById(screenId).classList.add('active');
+    
+    // Atualizar menu ativo
+    document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+    if(element) element.classList.add('active');
+  }
+</script>
+
+</body>
+</html>
